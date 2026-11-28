@@ -6,6 +6,11 @@
         @if (session('status'))
             <div class="p-3 bg-green-100 text-green-800 rounded">{{ session('status') }}</div>
         @endif
+
+        @error('publish')
+            <div class="p-3 bg-red-100 text-red-800 rounded">{{ $message }}</div>
+        @enderror
+
         <div class="bg-white p-6 shadow sm:rounded-lg">
             <p class="text-gray-600">{{ $quiz->description ?: 'No description.' }}</p>
             <p class="mt-2 text-sm text-gray-500">
@@ -13,6 +18,19 @@
             </p>
             <div class="mt-4 flex gap-4">
                 <a href="{{ route('quizzes.edit', $quiz) }}" class="text-indigo-600">Edit</a>
+
+                @if ($quiz->status === 'draft')
+                    <form method="POST" action="{{ route('quizzes.publish', $quiz) }}">
+                        @csrf
+                        <button class="text-green-700">Publish</button>
+                    </form>
+                @else
+                    <form method="POST" action="{{ route('quizzes.unpublish', $quiz) }}">
+                        @csrf
+                        <button class="text-yellow-700">Unpublish</button>
+                    </form>
+                @endif
+
                 <form method="POST" action="{{ route('quizzes.destroy', $quiz) }}"
                     onsubmit="return confirm('Delete this quiz?')">
                     @csrf
@@ -21,6 +39,24 @@
                 </form>
             </div>
         </div>
+
+        @if ($quiz->status === 'published')
+            @php $joinUrl = url('/join/' . $quiz->join_code); @endphp
+            <div class="bg-white p-6 shadow sm:rounded-lg">
+                <h3 class="font-medium">Share with students</h3>
+                <div class="mt-4 flex flex-col sm:flex-row gap-6 items-start">
+                    <div>{!! QrCode::size(180)->generate($joinUrl) !!}</div>
+                    <div class="space-y-2">
+                        <div class="text-sm text-gray-500">Join code</div>
+                        <div class="text-3xl font-bold tracking-widest">{{ $quiz->join_code }}</div>
+                        <div class="text-sm text-gray-500">Link</div>
+                        <input readonly value="{{ $joinUrl }}" onclick="this.select()"
+                            class="w-full border-gray-300 rounded-md text-sm">
+                    </div>
+                </div>
+            </div>
+        @endif
+
         <div class="bg-white p-6 shadow sm:rounded-lg">
             <div class="flex justify-between items-center">
                 <h3 class="font-medium">Questions ({{ $quiz->questions->count() }})</h3>
@@ -61,6 +97,6 @@
                     <p class="text-gray-500 text-sm">No questions yet.</p>
                 @endforelse
             </div>
-        </div>  
+        </div>
     </div>
 </x-app-layout>
