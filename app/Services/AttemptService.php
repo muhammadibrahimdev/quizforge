@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Attempt;
 use Illuminate\Support\Facades\DB;
+use App\Models\Answer;
 
 class AttemptService
 {
@@ -56,18 +57,20 @@ class AttemptService
 
             foreach ($attempt->answers()->with(['question', 'option'])->get() as $answer) {
                 if ($answer->question->type === 'short') {
-                    continue;
+                    [$marks, $gradingStatus, $correct] = $this->gradeShort($answer);
+                } else {
+                    $correct = (bool) $answer->option?->is_correct;
+                    $marks = $correct ? $answer->question->marks : 0;
+                    $gradingStatus = 'graded';
                 }
-
-                $correct = (bool) $answer->option?->is_correct;
-                $marks = $correct ? $answer->question->marks : 0;
 
                 $answer->update([
                     'is_correct' => $correct,
                     'marks_awarded' => $marks,
-                    'grading_status' => 'graded',
+                    'grading_status' => $gradingStatus,
                 ]);
-                $score += $marks;
+
+                $score += $marks ?? 0;
             }
 
             $attempt->forceFill([
@@ -76,5 +79,38 @@ class AttemptService
                 'score' => $score,
             ])->save();
         });
+    }
+
+
+    /** Cheap local check first. Returns [marks, grading_status, is_correct]. */
+    private function gradeShort(Answer $answer): array
+    {
+        $question = $answer->question;
+
+        $keywords = collect($question->keywords ?? [])
+            ->map(fn($k) => $this->normalize($k))
+            ->filter()
+            ->values();
+
+        if ($keywords->isEmpty()) {
+            return [null, 'pending', null];   // nothing to compare with: needs AI
+        }
+
+        $text = ' ' . $this->normalize($answer->text_answer) . ' ';
+        $matched = $keywords->filter(fn ($k) => str_contains($text, $k))->count();
+
+        if ($matched / $keywords->count() >= 0.6) {
+            return [$question->marks, 'graded', true];
+        }
+
+        return [null, 'pending', null];       // unclear: goes to AI later
+    }
+
+    private function normalize(?string $text): string
+    {
+        $text = mb_strtolower($text ?? '');
+        $text = preg_replace('/[^\p{L}\p{N}\s]+/u', ' ', $text);
+
+        return trim(preg_replace('/\s+/', ' ', $text));
     }
 }

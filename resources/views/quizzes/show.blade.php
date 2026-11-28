@@ -51,6 +51,7 @@
             </p>
             <div class="mt-4 flex gap-4">
                 <a href="{{ route('quizzes.edit', $quiz) }}" class="text-indigo-600">Edit</a>
+                <a href="{{ route('quizzes.results', $quiz) }}" class="text-indigo-600">Results</a>
 
                 @if ($quiz->status === 'draft')
                     <form method="POST" action="{{ route('quizzes.publish', $quiz) }}">

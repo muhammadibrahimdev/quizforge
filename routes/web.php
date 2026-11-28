@@ -6,6 +6,7 @@ use App\Http\Controllers\QuizController;
 use App\Http\Controllers\QuestionController;
 use App\Http\Controllers\JoinController;
 use App\Http\Controllers\AttemptController;
+use App\Http\Controllers\ResultController;
 
 
 
@@ -28,6 +29,10 @@ Route::post('attempt/{attempt:token}/back', [AttemptController::class, 'back'])-
 // Teacher side, add inside your existing auth group
 Route::post('quizzes/{quiz}/start', [QuizController::class, 'start'])->middleware('auth')->name('quizzes.start');
 Route::post('quizzes/{quiz}/reset', [QuizController::class, 'reset'])->middleware('auth')->name('quizzes.reset');
+Route::get('quizzes/{quiz}/results', [ResultController::class, 'index'])->middleware('auth')->name('quizzes.results');
+
+
+Route::get('results/{attempt}', [ResultController::class, 'show'])->middleware('auth')->name('results.show');
 
 
 Route::resource('quizzes.questions', QuestionController::class)
