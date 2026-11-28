@@ -3,8 +3,16 @@
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\QuizController;
+use App\Http\Controllers\QuestionController;
+
+Route::resource('quizzes.questions', QuestionController::class)
+    ->only(['create', 'store', 'edit', 'update', 'destroy'])
+    ->shallow()
+    ->middleware('auth');
 
 Route::resource('quizzes', QuizController::class)->middleware('auth');
+
+
 
 Route::get('/', function () {
     return view('welcome');

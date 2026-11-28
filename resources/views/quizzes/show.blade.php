@@ -1,5 +1,7 @@
 <x-app-layout>
-    <x-slot name="header"><h2 class="font-semibold text-xl text-gray-800">{{ $quiz->title }}</h2></x-slot>
+    <x-slot name="header">
+        <h2 class="font-semibold text-xl text-gray-800">{{ $quiz->title }}</h2>
+    </x-slot>
     <div class="py-8 max-w-4xl mx-auto sm:px-6 lg:px-8 space-y-4">
         @if (session('status'))
             <div class="p-3 bg-green-100 text-green-800 rounded">{{ session('status') }}</div>
@@ -11,7 +13,8 @@
             </p>
             <div class="mt-4 flex gap-4">
                 <a href="{{ route('quizzes.edit', $quiz) }}" class="text-indigo-600">Edit</a>
-                <form method="POST" action="{{ route('quizzes.destroy', $quiz) }}" onsubmit="return confirm('Delete this quiz?')">
+                <form method="POST" action="{{ route('quizzes.destroy', $quiz) }}"
+                    onsubmit="return confirm('Delete this quiz?')">
                     @csrf
                     @method('DELETE')
                     <button class="text-red-600">Delete</button>
@@ -19,8 +22,45 @@
             </div>
         </div>
         <div class="bg-white p-6 shadow sm:rounded-lg">
-            <h3 class="font-medium">Questions ({{ $quiz->questions->count() }})</h3>
-            <p class="text-sm text-gray-500 mt-1">Adding questions comes in the next step.</p>
-        </div>
+            <div class="flex justify-between items-center">
+                <h3 class="font-medium">Questions ({{ $quiz->questions->count() }})</h3>
+                <a href="{{ route('quizzes.questions.create', $quiz) }}" class="text-indigo-600">+ Add question</a>
+            </div>
+
+            <div class="mt-4 divide-y">
+                @forelse ($quiz->questions as $question)
+                    <div class="py-3">
+                        <div class="flex justify-between">
+                            <div class="font-medium">{{ $loop->iteration }}. {{ $question->body }}
+                                <span class="text-xs text-gray-500">({{ $question->type }}, {{ $question->marks }}
+                                    marks)</span>
+                            </div>
+                            <div class="flex gap-3 text-sm">
+                                <a href="{{ route('questions.edit', $question) }}" class="text-indigo-600">Edit</a>
+                                <form method="POST" action="{{ route('questions.destroy', $question) }}"
+                                    onsubmit="return confirm('Delete this question?')">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button class="text-red-600">Delete</button>
+                                </form>
+                            </div>
+                        </div>
+                        @if ($question->type === 'short')
+                            <p class="text-sm text-gray-600 mt-1">Model answer: {{ $question->model_answer }}</p>
+                        @else
+                            <ul class="text-sm mt-1">
+                                @foreach ($question->options as $option)
+                                    <li class="{{ $option->is_correct ? 'text-green-700 font-medium' : 'text-gray-600' }}">
+                                        {{ $option->is_correct ? '✔' : '•' }} {{ $option->body }}
+                                    </li>
+                                @endforeach
+                            </ul>
+                        @endif
+                    </div>
+                @empty
+                    <p class="text-gray-500 text-sm">No questions yet.</p>
+                @endforelse
+            </div>
+        </div>  
     </div>
 </x-app-layout>
