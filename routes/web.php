@@ -22,6 +22,8 @@ Route::get('attempt/{attempt:token}/quiz', [AttemptController::class, 'show'])->
 Route::post('attempt/{attempt:token}/answer', [AttemptController::class, 'answer'])->middleware('throttle:300,1')->name('attempt.answer');
 Route::post('attempt/{attempt:token}/leave', [AttemptController::class, 'leave'])->name('attempt.leave');
 Route::get('attempt/{attempt:token}/finished', [AttemptController::class, 'finished'])->name('attempt.finished');
+Route::post('attempt/{attempt:token}/away', [AttemptController::class, 'away'])->name('attempt.away');
+Route::post('attempt/{attempt:token}/back', [AttemptController::class, 'back'])->name('attempt.back');
 
 // Teacher side, add inside your existing auth group
 Route::post('quizzes/{quiz}/start', [QuizController::class, 'start'])->middleware('auth')->name('quizzes.start');

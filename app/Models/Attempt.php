@@ -8,8 +8,16 @@ class Attempt extends Model
 {
     protected $fillable = ['student_name', 'roll_no'];
 
-    protected $casts = ['started_at' => 'datetime', 'submitted_at' => 'datetime'];
+    protected $casts = [
+        'started_at' => 'datetime',
+        'submitted_at' => 'datetime',
+        'away_since' => 'datetime',
+    ];
 
+    public function violations()
+    {
+        return $this->hasMany(Violation::class);
+    }   
     public function attemptQuestions()
     {
         return $this->hasMany(AttemptQuestion::class)->orderBy('position');
