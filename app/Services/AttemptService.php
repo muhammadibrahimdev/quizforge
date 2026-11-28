@@ -1,0 +1,80 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Attempt;
+use Illuminate\Support\Facades\DB;
+
+class AttemptService
+{
+    /** Create this student's shuffled question order the first time they open the quiz. */
+    public function begin(Attempt $attempt): void
+    {
+        if ($attempt->started_at) {
+            return;
+        }
+
+        DB::transaction(function () use ($attempt) {
+            $locked = Attempt::whereKey($attempt->id)->lockForUpdate()->first();
+            if ($locked->started_at) {
+                return;
+            }
+
+            $quiz = $locked->quiz()->with('questions.options')->first();
+            $questions = $quiz->shuffle ? $quiz->questions->shuffle() : $quiz->questions;
+
+            foreach ($questions->values() as $i => $q) {
+                $order = null;
+                if ($q->type === 'mcq') {
+                    $ids = $q->options->pluck('id');
+                    $order = ($quiz->shuffle ? $ids->shuffle() : $ids)->values()->all();
+                } elseif ($q->type === 'true_false') {
+                    $order = $q->options->pluck('id')->values()->all();
+                }
+
+                $locked->attemptQuestions()->create([
+                    'question_id' => $q->id,
+                    'position' => $i,
+                    'option_order' => $order,
+                ]);
+            }
+
+            $locked->forceFill(['started_at' => now(), 'status' => 'in_progress'])->save();
+        });
+    }
+
+    /** End the attempt and mark MCQ / True-False. Short answers are marked in a later step. */
+    public function finalize(Attempt $attempt, string $status = 'submitted'): void
+    {
+        $attempt->refresh();
+        if ($attempt->isFinished()) {
+            return;
+        }
+
+        DB::transaction(function () use ($attempt, $status) {
+            $score = 0;
+
+            foreach ($attempt->answers()->with(['question', 'option'])->get() as $answer) {
+                if ($answer->question->type === 'short') {
+                    continue;
+                }
+
+                $correct = (bool) $answer->option?->is_correct;
+                $marks = $correct ? $answer->question->marks : 0;
+
+                $answer->update([
+                    'is_correct' => $correct,
+                    'marks_awarded' => $marks,
+                    'grading_status' => 'graded',
+                ]);
+                $score += $marks;
+            }
+
+            $attempt->forceFill([
+                'status' => $status,
+                'submitted_at' => now(),
+                'score' => $score,
+            ])->save();
+        });
+    }
+}

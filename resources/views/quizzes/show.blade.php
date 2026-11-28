@@ -16,7 +16,8 @@
 
                 <ul class="mt-3 text-sm text-gray-700 grid grid-cols-1 sm:grid-cols-2 gap-1">
                     @forelse ($quiz->attempts as $a)
-                        <li>{{ $a->student_name }} <span class="text-gray-400">({{ $a->roll_no }})</span></li>
+                        <li>{{ $a->student_name }} <span class="text-gray-400">({{ $a->roll_no }}) · {{ $a->status }}</span>
+                        </li>
                     @empty
                         <li class="text-gray-500">Nobody has joined yet.</li>
                     @endforelse

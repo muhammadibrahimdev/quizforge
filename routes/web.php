@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\QuizController;
 use App\Http\Controllers\QuestionController;
 use App\Http\Controllers\JoinController;
+use App\Http\Controllers\AttemptController;
 
 
 
@@ -17,7 +18,10 @@ Route::post('join/{code}', [JoinController::class, 'store'])->middleware('thrott
 Route::get('attempt/{attempt:token}/lobby', [JoinController::class, 'lobby'])->name('attempt.lobby');
 Route::get('attempt/{attempt:token}/status', [JoinController::class, 'status'])->name('attempt.status');
 // temporary until the quiz screen step
-Route::get('attempt/{attempt:token}/quiz', fn() => 'Quiz screen comes next.')->name('attempt.quiz');
+Route::get('attempt/{attempt:token}/quiz', [AttemptController::class, 'show'])->name('attempt.quiz');
+Route::post('attempt/{attempt:token}/answer', [AttemptController::class, 'answer'])->middleware('throttle:300,1')->name('attempt.answer');
+Route::post('attempt/{attempt:token}/leave', [AttemptController::class, 'leave'])->name('attempt.leave');
+Route::get('attempt/{attempt:token}/finished', [AttemptController::class, 'finished'])->name('attempt.finished');
 
 // Teacher side, add inside your existing auth group
 Route::post('quizzes/{quiz}/start', [QuizController::class, 'start'])->middleware('auth')->name('quizzes.start');
