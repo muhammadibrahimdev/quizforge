@@ -4,6 +4,25 @@ use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\QuizController;
 use App\Http\Controllers\QuestionController;
+use App\Http\Controllers\JoinController;
+
+
+
+// Student side (no login)
+Route::get('join', [JoinController::class, 'code'])->name('join.code');
+Route::post('join', [JoinController::class, 'goToCode'])->name('join.goto');
+Route::get('join/{code}', [JoinController::class, 'show'])->name('join.show');
+Route::post('join/{code}', [JoinController::class, 'store'])->middleware('throttle:120,1')->name('join.store');
+
+Route::get('attempt/{attempt:token}/lobby', [JoinController::class, 'lobby'])->name('attempt.lobby');
+Route::get('attempt/{attempt:token}/status', [JoinController::class, 'status'])->name('attempt.status');
+// temporary until the quiz screen step
+Route::get('attempt/{attempt:token}/quiz', fn() => 'Quiz screen comes next.')->name('attempt.quiz');
+
+// Teacher side, add inside your existing auth group
+Route::post('quizzes/{quiz}/start', [QuizController::class, 'start'])->middleware('auth')->name('quizzes.start');
+Route::post('quizzes/{quiz}/reset', [QuizController::class, 'reset'])->middleware('auth')->name('quizzes.reset');
+
 
 Route::resource('quizzes.questions', QuestionController::class)
     ->only(['create', 'store', 'edit', 'update', 'destroy'])

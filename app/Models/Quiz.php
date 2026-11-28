@@ -8,6 +8,13 @@ class Quiz extends Model
 {
     protected $fillable = ['title', 'subject', 'description', 'duration_minutes', 'shuffle', 'violation_policy', 'status'];
 
+    protected $casts = ['shuffle' => 'boolean', 'started_at' => 'datetime'];
+
+    public function attempts()
+    {
+        return $this->hasMany(Attempt::class);
+    }
+
     public function user()
     {
         return $this->belongsTo(User::class);

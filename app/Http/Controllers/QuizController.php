@@ -10,6 +10,31 @@ use Illuminate\Support\Facades\Gate;
 class QuizController extends Controller
 {
 
+
+    public function start(Quiz $quiz)
+    {
+        Gate::authorize('update', $quiz);
+
+        if ($quiz->status !== 'published') {
+            return back()->withErrors(['publish' => 'Publish the quiz before starting it.']);
+        }
+
+        $quiz->started_at = now();
+        $quiz->save();
+
+        return back()->with('status', 'Quiz started. Students in the lobby will move in.');
+    }
+
+    public function reset(Quiz $quiz)
+    {
+        Gate::authorize('update', $quiz);
+
+        $quiz->started_at = null;
+        $quiz->save();
+
+        return back()->with('status', 'Quiz lobby reset.');
+    }
+
     public function publish(Quiz $quiz)
     {
         Gate::authorize('update', $quiz);
@@ -33,7 +58,7 @@ class QuizController extends Controller
 
         return back()->with('status', 'Quiz moved back to draft.');
     }
-    
+
     public function index()
     {
         $quizzes = auth()->user()->quizzes()->withCount('questions')->latest()->get();
@@ -54,7 +79,7 @@ class QuizController extends Controller
     public function show(Quiz $quiz)
     {
         Gate::authorize('view', $quiz);
-        $quiz->load('questions.options');
+        $quiz->load('questions.options', 'attempts');
         return view('quizzes.show', compact('quiz'));
     }
 

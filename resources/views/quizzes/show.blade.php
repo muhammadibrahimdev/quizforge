@@ -7,6 +7,38 @@
             <div class="p-3 bg-green-100 text-green-800 rounded">{{ session('status') }}</div>
         @endif
 
+        @if ($quiz->status === 'published')
+            <div class="bg-white p-6 shadow sm:rounded-lg">
+                <div class="flex justify-between items-center">
+                    <h3 class="font-medium">Lobby ({{ $quiz->attempts->count() }} joined)</h3>
+                    <a href="{{ route('quizzes.show', $quiz) }}" class="text-sm text-indigo-600">Refresh</a>
+                </div>
+
+                <ul class="mt-3 text-sm text-gray-700 grid grid-cols-1 sm:grid-cols-2 gap-1">
+                    @forelse ($quiz->attempts as $a)
+                        <li>{{ $a->student_name }} <span class="text-gray-400">({{ $a->roll_no }})</span></li>
+                    @empty
+                        <li class="text-gray-500">Nobody has joined yet.</li>
+                    @endforelse
+                </ul>
+
+                <div class="mt-4">
+                    @if ($quiz->started_at)
+                        <span class="text-green-700 text-sm">Started {{ $quiz->started_at->diffForHumans() }}</span>
+                        <form method="POST" action="{{ route('quizzes.reset', $quiz) }}" class="inline">
+                            @csrf
+                            <button class="ms-3 text-sm text-yellow-700">Reset lobby</button>
+                        </form>
+                    @else
+                        <form method="POST" action="{{ route('quizzes.start', $quiz) }}">
+                            @csrf
+                            <x-primary-button>Start quiz for everyone</x-primary-button>
+                        </form>
+                    @endif
+                </div>
+            </div>
+        @endif
+
         @error('publish')
             <div class="p-3 bg-red-100 text-red-800 rounded">{{ $message }}</div>
         @enderror
