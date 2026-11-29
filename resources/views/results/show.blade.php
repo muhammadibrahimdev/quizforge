@@ -5,6 +5,12 @@
             <a href="{{ route('quizzes.results', $quiz) }}" class="text-sm text-indigo-600">Back to results</a>
         </div>
     </x-slot>
+    @if (session('status'))
+        <div class="p-3 bg-green-100 text-green-800 rounded">{{ session('status') }}</div>
+    @endif
+    @error('marks')
+        <div class="p-3 bg-red-100 text-red-800 rounded">{{ $message }}</div>
+    @enderror
     <div class="py-8 max-w-4xl mx-auto sm:px-6 lg:px-8 space-y-4">
 
         <div class="bg-white p-6 shadow sm:rounded-lg">
@@ -56,6 +62,16 @@
                             </p>
                             @if ($ans->ai_feedback)
                                 <p class="text-xs text-gray-500">AI note: {{ $ans->ai_feedback }}</p>
+                            @endif
+                            @if ($q->type === 'short')
+                                <form method="POST" action="{{ route('answers.override', $ans) }}"
+                                    class="mt-1 flex items-center gap-2">
+                                    @csrf
+                                    <input type="number" name="marks" step="0.5" min="0" max="{{ $q->marks }}"
+                                        value="{{ $ans->marks_awarded ?? 0 }}" class="w-20 border-gray-300 rounded-md text-sm py-1">
+                                    <span class="text-xs text-gray-500">of {{ $q->marks }}</span>
+                                    <button class="text-xs text-indigo-600">Set marks</button>
+                                </form>
                             @endif
                         @endif
                     </div>

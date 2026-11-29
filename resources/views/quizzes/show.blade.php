@@ -60,37 +60,100 @@
                 </div>
             </div>
 
-            {{-- Lobby --}}
-            <div class="bg-white p-6 shadow sm:rounded-lg">
-                <div class="flex justify-between items-center">
-                    <h3 class="font-medium">Lobby ({{ $quiz->attempts->count() }} joined)</h3>
-                    <a href="{{ route('quizzes.show', $quiz) }}" class="text-sm text-indigo-600">Refresh</a>
-                </div>
+            {{-- Live lobby --}}
+<div class="bg-white p-6 shadow sm:rounded-lg" x-data="liveLobby(@js(route('quizzes.live', $quiz)))">
+    <div class="flex justify-between items-center">
+        <h3 class="font-medium">Live lobby</h3>
+        <span class="text-xs text-gray-500">updates every 4 seconds</span>
+    </div>
 
-                <ul class="mt-3 text-sm text-gray-700 grid grid-cols-1 sm:grid-cols-2 gap-1">
-                    @forelse ($quiz->attempts as $a)
-                        <li>{{ $a->student_name }} <span class="text-gray-400">({{ $a->roll_no }}) · {{ $a->status }} ·
-                                {{ $a->violation_count }} violation(s)</span></li>
-                    @empty
-                        <li class="text-gray-500">Nobody has joined yet.</li>
-                    @endforelse
-                </ul>
+    <p class="mt-2 text-sm text-gray-600">
+        <span x-text="counts.waiting"></span> waiting ·
+        <span x-text="counts.attempting"></span> attempting ·
+        <span x-text="counts.done"></span> submitted
+    </p>
 
-                <div class="mt-4">
-                    @if ($quiz->started_at)
-                        <span class="text-green-700 text-sm">Started {{ $quiz->started_at->diffForHumans() }}</span>
-                        <form method="POST" action="{{ route('quizzes.reset', $quiz) }}" class="inline">
-                            @csrf
-                            <button class="ms-3 text-sm text-yellow-700">Reset lobby</button>
-                        </form>
-                    @else
-                        <form method="POST" action="{{ route('quizzes.start', $quiz) }}">
-                            @csrf
-                            <x-primary-button>Start quiz for everyone</x-primary-button>
-                        </form>
-                    @endif
-                </div>
-            </div>
+    <div class="mt-3 overflow-x-auto">
+        <table class="min-w-full text-sm">
+            <thead class="text-left text-gray-500">
+                <tr>
+                    <th class="py-1 pe-4">Student</th>
+                    <th class="py-1 pe-4">Roll no</th>
+                    <th class="py-1 pe-4">Status</th>
+                    <th class="py-1 pe-4">Progress</th>
+                    <th class="py-1 pe-4">Violations</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                <template x-for="a in attempts" :key="a.id">
+                    <tr class="border-t">
+                        <td class="py-1 pe-4" x-text="a.name"></td>
+                        <td class="py-1 pe-4" x-text="a.roll"></td>
+                        <td class="py-1 pe-4" x-text="label(a.status)"></td>
+                        <td class="py-1 pe-4" x-text="a.answered + ' / ' + total"></td>
+                        <td class="py-1 pe-4" :class="a.violations > 0 ? 'text-red-600 font-medium' : ''" x-text="a.violations"></td>
+                        <td class="py-1"><a :href="a.url" class="text-indigo-600">Details</a></td>
+                    </tr>
+                </template>
+                <tr x-show="attempts.length === 0">
+                    <td colspan="6" class="py-3 text-gray-500">Nobody has joined yet.</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="mt-4">
+        @if ($quiz->started_at)
+            <span class="text-green-700 text-sm">Started {{ $quiz->started_at->diffForHumans() }}</span>
+            <form method="POST" action="{{ route('quizzes.reset', $quiz) }}" class="inline">
+                @csrf
+                <button class="ms-3 text-sm text-yellow-700">Reset lobby</button>
+            </form>
+        @else
+            <form method="POST" action="{{ route('quizzes.start', $quiz) }}">
+                @csrf
+                <x-primary-button>Start quiz for everyone</x-primary-button>
+            </form>
+        @endif
+    </div>
+</div>
+
+<script>
+    function liveLobby(url) {
+        return {
+            attempts: [],
+            total: 0,
+
+            get counts() {
+                return {
+                    waiting: this.attempts.filter(a => a.status === 'joined').length,
+                    attempting: this.attempts.filter(a => a.status === 'in_progress').length,
+                    done: this.attempts.filter(a => a.status === 'submitted' || a.status === 'auto_submitted').length,
+                };
+            },
+
+            label(s) {
+                return { joined: 'Waiting', in_progress: 'Attempting', submitted: 'Submitted', auto_submitted: 'Auto-submitted' }[s] || s;
+            },
+
+            init() {
+                this.load();
+                setInterval(() => this.load(), 4000);
+            },
+
+            async load() {
+                try {
+                    const r = await fetch(url, { headers: { 'Accept': 'application/json' } });
+                    if (!r.ok) return;
+                    const d = await r.json();
+                    this.attempts = d.attempts;
+                    this.total = d.total;
+                } catch (e) { /* try again next time */ }
+            },
+        };
+    }
+</script>
         @endif
 
         @if ($quiz->status === 'draft')

@@ -37,6 +37,12 @@ Route::post('quizzes/{quiz}/generate', [AiQuizController::class, 'store'])
 Route::post('quizzes/{quiz}/grade-pending', [ResultController::class, 'grade'])
     ->middleware(['auth', 'throttle:3,1'])
     ->name('quizzes.grade');
+Route::get('quizzes/{quiz}/live', [ResultController::class, 'live'])->middleware('auth')->name('quizzes.live');
+Route::get('quizzes/{quiz}/export', [ResultController::class, 'export'])->middleware('auth')->name('quizzes.export');
+
+
+
+Route::post('answers/{answer}/override', [ResultController::class, 'override'])->middleware('auth')->name('answers.override');
 
 
 Route::get('results/{attempt}', [ResultController::class, 'show'])->middleware('auth')->name('results.show');

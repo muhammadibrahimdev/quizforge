@@ -2,7 +2,10 @@
     <x-slot name="header">
         <div class="flex justify-between items-center">
             <h2 class="font-semibold text-xl text-gray-800">Results: {{ $quiz->title }}</h2>
-            <a href="{{ route('quizzes.show', $quiz) }}" class="text-sm text-indigo-600">Back to quiz</a>
+            <div class="flex gap-4">
+                <a href="{{ route('quizzes.show', $quiz) }}" class="text-sm text-indigo-600">Back to quiz</a>
+                <a href="{{ route('quizzes.export', $quiz) }}" class="text-sm text-indigo-600">Export CSV</a>
+            </div>
         </div>
     </x-slot>
     <div class="py-8 max-w-5xl mx-auto sm:px-6 lg:px-8">
