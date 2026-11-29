@@ -17,6 +17,8 @@ class GradeAttemptJob implements ShouldQueue
 
     public function handle(\App\Services\GradingService $grader): void
     {
+        set_time_limit(120);
+        
         $attempt = \App\Models\Attempt::find($this->attemptId);
         if (!$attempt) {
             return;
@@ -25,7 +27,7 @@ class GradeAttemptJob implements ShouldQueue
         $grader->gradeAttempt($attempt);
 
         if ($attempt->answers()->where('grading_status', 'pending')->exists()) {
-            $this->release(30); // AI was busy, try again in 30 seconds
+            \App\Jobs\GradeAttemptJob::dispatchAfterResponse($attempt->id);
         }
     }
 }
