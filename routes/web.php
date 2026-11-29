@@ -34,6 +34,9 @@ Route::get('quizzes/{quiz}/results', [ResultController::class, 'index'])->middle
 Route::post('quizzes/{quiz}/generate', [AiQuizController::class, 'store'])
     ->middleware(['auth', 'throttle:6,1'])
     ->name('quizzes.generate');
+Route::post('quizzes/{quiz}/grade-pending', [ResultController::class, 'grade'])
+    ->middleware(['auth', 'throttle:3,1'])
+    ->name('quizzes.grade');
 
 
 Route::get('results/{attempt}', [ResultController::class, 'show'])->middleware('auth')->name('results.show');

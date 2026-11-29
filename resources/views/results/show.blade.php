@@ -10,7 +10,8 @@
         <div class="bg-white p-6 shadow sm:rounded-lg">
             <p>Status: <b>{{ str_replace('_', ' ', $attempt->status) }}</b></p>
             <p>Score:
-                <b>{{ $attempt->score !== null ? rtrim(rtrim(number_format($attempt->score, 2), '0'), '.') : '-' }} / {{ $totalMarks }}</b>
+                <b>{{ $attempt->score !== null ? rtrim(rtrim(number_format($attempt->score, 2), '0'), '.') : '-' }} /
+                    {{ $totalMarks }}</b>
             </p>
             <p>Violations counted: <b>{{ $attempt->violation_count }}</b></p>
         </div>
@@ -28,7 +29,7 @@
                             <span class="text-xs text-gray-500">({{ $q->type }}, {{ $q->marks }} marks)</span>
                         </div>
 
-                        @if (! $ans)
+                        @if (!$ans)
                             <p class="text-gray-500">Not answered.</p>
                         @else
                             @if ($q->type === 'short')
@@ -42,12 +43,20 @@
                             <p class="mt-1">
                                 @if ($ans->grading_status === 'pending')
                                     <span class="text-yellow-700">Pending check</span>
-                                @elseif ($ans->is_correct)
-                                    <span class="text-green-700">Correct, {{ rtrim(rtrim(number_format($ans->marks_awarded, 2), '0'), '.') }} marks</span>
+                                @elseif ($ans->marks_awarded >= $q->marks)
+                                    <span class="text-green-700">Correct,
+                                        {{ rtrim(rtrim(number_format($ans->marks_awarded, 2), '0'), '.') }} marks</span>
+                                @elseif ($ans->marks_awarded > 0)
+                                    <span class="text-yellow-700">Partly correct,
+                                        {{ rtrim(rtrim(number_format($ans->marks_awarded, 2), '0'), '.') }} of {{ $q->marks }}
+                                        marks</span>
                                 @else
                                     <span class="text-red-700">Wrong, 0 marks</span>
                                 @endif
                             </p>
+                            @if ($ans->ai_feedback)
+                                <p class="text-xs text-gray-500">AI note: {{ $ans->ai_feedback }}</p>
+                            @endif
                         @endif
                     </div>
                 @endforeach

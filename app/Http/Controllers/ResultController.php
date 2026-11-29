@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Attempt;
 use App\Models\Quiz;
 use Illuminate\Support\Facades\Gate;
+use App\Models\Answer;
+use App\Services\GradingService;
 
 class ResultController extends Controller
 {
@@ -34,4 +36,30 @@ class ResultController extends Controller
 
         return view('results.show', compact('quiz', 'attempt', 'answers', 'totalMarks'));
     }
+
+    public function grade(Quiz $quiz, GradingService $grader)
+{
+    Gate::authorize('update', $quiz);
+    set_time_limit(300);
+
+    $started = time();
+    $done = 0;
+
+    $attempts = $quiz->attempts()
+        ->whereIn('status', ['submitted', 'auto_submitted'])
+        ->whereHas('answers', fn ($q) => $q->where('grading_status', 'pending'))
+        ->get();
+
+    foreach ($attempts as $attempt) {
+        if (time() - $started > 240) {
+            break;
+        }
+        $done += $grader->gradeAttempt($attempt);
+    }
+
+    $left = Answer::whereIn('attempt_id', $quiz->attempts()->select('id'))
+        ->where('grading_status', 'pending')->count();
+
+    return back()->with('status', "{$done} answers graded. {$left} still pending.");
+}
 }

@@ -6,6 +6,18 @@
         </div>
     </x-slot>
     <div class="py-8 max-w-5xl mx-auto sm:px-6 lg:px-8">
+        @if (session('status'))
+            <div class="mb-4 p-3 bg-green-100 text-green-800 rounded">{{ session('status') }}</div>
+        @endif
+
+        @if ($attempts->sum('pending_count') > 0)
+            <form method="POST" action="{{ route('quizzes.grade', $quiz) }}" class="mb-4">
+                @csrf
+                <button class="px-4 py-2 bg-gray-800 text-white rounded-md text-sm">
+                    Grade {{ $attempts->sum('pending_count') }} pending answer(s) with AI
+                </button>
+            </form>
+        @endif
         <div class="bg-white shadow sm:rounded-lg overflow-x-auto">
             <table class="min-w-full text-sm">
                 <thead class="bg-gray-50 text-left text-gray-600">
@@ -35,10 +47,13 @@
                                 @endif
                             </td>
                             <td class="p-3">{{ $a->violation_count }}</td>
-                            <td class="p-3"><a href="{{ route('results.show', $a) }}" class="text-indigo-600">Details</a></td>
+                            <td class="p-3"><a href="{{ route('results.show', $a) }}" class="text-indigo-600">Details</a>
+                            </td>
                         </tr>
                     @empty
-                        <tr><td colspan="6" class="p-6 text-gray-500">No students have joined yet.</td></tr>
+                        <tr>
+                            <td colspan="6" class="p-6 text-gray-500">No students have joined yet.</td>
+                        </tr>
                     @endforelse
                 </tbody>
             </table>

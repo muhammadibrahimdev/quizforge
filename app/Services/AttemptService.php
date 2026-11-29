@@ -79,6 +79,11 @@ class AttemptService
                 'score' => $score,
             ])->save();
         });
+
+        if ($attempt->answers()->where('grading_status', 'pending')->exists()) {
+            dispatch(new \App\Jobs\GradeAttemptJob($attempt->id))
+                ->delay(now()->addSeconds(random_int(0, 20))); // spreads a class finishing together
+        }
     }
 
 
@@ -97,7 +102,7 @@ class AttemptService
         }
 
         $text = ' ' . $this->normalize($answer->text_answer) . ' ';
-        $matched = $keywords->filter(fn ($k) => str_contains($text, $k))->count();
+        $matched = $keywords->filter(fn($k) => str_contains($text, $k))->count();
 
         if ($matched / $keywords->count() >= 0.6) {
             return [$question->marks, 'graded', true];
