@@ -7,6 +7,7 @@ use App\Http\Controllers\QuestionController;
 use App\Http\Controllers\JoinController;
 use App\Http\Controllers\AttemptController;
 use App\Http\Controllers\ResultController;
+use App\Http\Controllers\AiQuizController;
 
 
 
@@ -30,6 +31,9 @@ Route::post('attempt/{attempt:token}/back', [AttemptController::class, 'back'])-
 Route::post('quizzes/{quiz}/start', [QuizController::class, 'start'])->middleware('auth')->name('quizzes.start');
 Route::post('quizzes/{quiz}/reset', [QuizController::class, 'reset'])->middleware('auth')->name('quizzes.reset');
 Route::get('quizzes/{quiz}/results', [ResultController::class, 'index'])->middleware('auth')->name('quizzes.results');
+Route::post('quizzes/{quiz}/generate', [AiQuizController::class, 'store'])
+    ->middleware(['auth', 'throttle:6,1'])
+    ->name('quizzes.generate');
 
 
 Route::get('results/{attempt}', [ResultController::class, 'show'])->middleware('auth')->name('results.show');

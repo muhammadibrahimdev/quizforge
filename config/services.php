@@ -35,4 +35,10 @@ return [
         ],
     ],
 
+    'groq' => [
+        'key' => env('GROQ_API_KEY'),
+        'models' => array_values(array_filter(array_map('trim', explode(',', env('GROQ_MODELS', 'openai/gpt-oss-20b'))))),
+        'url' => 'https://api.groq.com/openai/v1/chat/completions',
+    ],
+
 ];
