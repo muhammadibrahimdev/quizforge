@@ -34,6 +34,7 @@ class QuizRequest extends FormRequest
             'duration_minutes' => ['required', 'integer', 'min:1', 'max:300'],
             'shuffle' => ['boolean'],
             'violation_policy' => ['required', 'in:warning,strict'],
+            'late_join_minutes' => ['required', 'integer', 'min:0', 'max:60'],
         ];
     } 
 }

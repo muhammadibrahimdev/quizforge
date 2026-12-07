@@ -60,8 +60,10 @@
                 </div>
             </div>
 
-            {{-- Live lobby --}}
-<div class="bg-white p-6 shadow sm:rounded-lg" x-data="liveLobby(@js(route('quizzes.live', $quiz)))">
+            
+{{-- Live lobby --}}
+@php $phase = $quiz->phase(); @endphp
+<div class="bg-white p-6 shadow sm:rounded-lg" x-data="liveLobby(@js(route('quizzes.live', $quiz)), @js($phase))">
     <div class="flex justify-between items-center">
         <h3 class="font-medium">Live lobby</h3>
         <span class="text-xs text-gray-500">updates every 4 seconds</span>
@@ -70,6 +72,7 @@
     <p class="mt-2 text-sm text-gray-600">
         <span x-text="counts.waiting"></span> waiting ·
         <span x-text="counts.attempting"></span> attempting ·
+        <span x-text="counts.disconnected"></span> disconnected ·
         <span x-text="counts.done"></span> submitted
     </p>
 
@@ -90,7 +93,7 @@
                     <tr class="border-t">
                         <td class="py-1 pe-4" x-text="a.name"></td>
                         <td class="py-1 pe-4" x-text="a.roll"></td>
-                        <td class="py-1 pe-4" x-text="label(a.status)"></td>
+                        <td class="py-1 pe-4" :class="a.status === 'in_progress' && !a.connected ? 'text-amber-600 font-medium' : ''" x-text="label(a)"></td>
                         <td class="py-1 pe-4" x-text="a.answered + ' / ' + total"></td>
                         <td class="py-1 pe-4" :class="a.violations > 0 ? 'text-red-600 font-medium' : ''" x-text="a.violations"></td>
                         <td class="py-1"><a :href="a.url" class="text-indigo-600">Details</a></td>
@@ -103,38 +106,58 @@
         </table>
     </div>
 
-    <div class="mt-4">
-        @if ($quiz->started_at)
-            <span class="text-green-700 text-sm">Started {{ $quiz->started_at->diffForHumans() }}</span>
-            <form method="POST" action="{{ route('quizzes.reset', $quiz) }}" class="inline">
-                @csrf
-                <button class="ms-3 text-sm text-yellow-700">Reset lobby</button>
-            </form>
-        @else
+    <div class="mt-4 flex flex-wrap items-center gap-3">
+        @if ($phase === 'lobby')
             <form method="POST" action="{{ route('quizzes.start', $quiz) }}">
                 @csrf
                 <x-primary-button>Start quiz for everyone</x-primary-button>
+            </form>
+        @elseif ($phase === 'running')
+            <span class="text-green-700 text-sm">
+                Started at {{ $quiz->started_at->format('g:i A') }}.
+                New students can join until {{ $quiz->joinClosesAt()->format('g:i A') }}.
+            </span>
+            <form method="POST" action="{{ route('quizzes.end', $quiz) }}"
+                  onsubmit="return confirm('End the quiz now? Everyone still attempting will be submitted.')">
+                @csrf
+                <button class="px-3 py-1.5 bg-red-600 text-white rounded-md text-sm">End quiz now</button>
+            </form>
+        @else
+            <span class="text-gray-600 text-sm">
+                Quiz ended at {{ ($quiz->ended_at ?? $quiz->endsAt())->format('g:i A') }}. The join link is closed.
+            </span>
+        @endif
+
+        @if ($phase !== 'lobby')
+            <form method="POST" action="{{ route('quizzes.reset', $quiz) }}"
+                  onsubmit="return confirm('Start over? This deletes ALL student attempts and results for this quiz.')">
+                @csrf
+                <button class="text-sm text-yellow-700 underline">Start over (deletes results)</button>
             </form>
         @endif
     </div>
 </div>
 
 <script>
-    function liveLobby(url) {
+    function liveLobby(url, phase) {
         return {
             attempts: [],
             total: 0,
+            phase,
 
             get counts() {
+                const live = this.attempts.filter(a => a.status === 'in_progress');
                 return {
                     waiting: this.attempts.filter(a => a.status === 'joined').length,
-                    attempting: this.attempts.filter(a => a.status === 'in_progress').length,
-                    done: this.attempts.filter(a => a.status === 'submitted' || a.status === 'auto_submitted').length,
+                    attempting: live.filter(a => a.connected).length,
+                    disconnected: live.filter(a => !a.connected).length,
+                    done: this.attempts.filter(a => ['submitted', 'auto_submitted'].includes(a.status)).length,
                 };
             },
 
-            label(s) {
-                return { joined: 'Waiting', in_progress: 'Attempting', submitted: 'Submitted', auto_submitted: 'Auto-submitted' }[s] || s;
+            label(a) {
+                if (a.status === 'in_progress' && !a.connected) return 'Disconnected';
+                return { joined: 'Waiting', in_progress: 'Attempting', submitted: 'Submitted', auto_submitted: 'Auto-submitted', missed: 'Did not start' }[a.status] || a.status;
             },
 
             init() {
@@ -149,6 +172,7 @@
                     const d = await r.json();
                     this.attempts = d.attempts;
                     this.total = d.total;
+                    if (d.phase !== this.phase) location.reload(); // quiz ended on its own: refresh the buttons
                 } catch (e) { /* try again next time */ }
             },
         };

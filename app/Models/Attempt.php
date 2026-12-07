@@ -12,12 +12,13 @@ class Attempt extends Model
         'started_at' => 'datetime',
         'submitted_at' => 'datetime',
         'away_since' => 'datetime',
+        'last_seen_at' => 'datetime'
     ];
 
     public function violations()
     {
         return $this->hasMany(Violation::class);
-    }   
+    }
     public function attemptQuestions()
     {
         return $this->hasMany(AttemptQuestion::class)->orderBy('position');
@@ -29,7 +30,7 @@ class Attempt extends Model
 
     public function isFinished(): bool
     {
-        return in_array($this->status, ['submitted', 'auto_submitted']);
+        return in_array($this->status, ['submitted', 'auto_submitted', 'missed']);
     }
 
     public function deadline()

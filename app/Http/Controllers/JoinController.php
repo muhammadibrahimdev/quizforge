@@ -24,6 +24,10 @@ class JoinController extends Controller
     {
         $quiz = $this->findQuiz($code);
 
+        if (! $quiz->isJoinable()) {
+            return $this->closed($quiz);
+        }
+
         return view('join.form', compact('quiz'));
     }
 
@@ -33,7 +37,7 @@ class JoinController extends Controller
 
         $data = $request->validate([
             'student_name' => ['required', 'string', 'max:100'],
-            'roll_no' => ['required', 'string', 'max:50'],
+            'roll_no'      => ['required', 'string', 'max:50'],
         ]);
 
         $roll = strtoupper(trim($data['roll_no']));
@@ -48,9 +52,13 @@ class JoinController extends Controller
             return back()->withErrors(['roll_no' => 'This roll number has already joined this quiz.'])->withInput();
         }
 
+        if (! $quiz->isJoinable()) {
+            return $this->closed($quiz);
+        }
+
         $attempt = $quiz->attempts()->create([
             'student_name' => trim($data['student_name']),
-            'roll_no' => $roll,
+            'roll_no'      => $roll,
         ]);
 
         session(["attempt_token_{$quiz->id}" => $attempt->token]);
@@ -60,7 +68,10 @@ class JoinController extends Controller
 
     public function lobby(Attempt $attempt)
     {
-       
+        if ($attempt->started_at || $attempt->isFinished()) {
+            return redirect()->route('attempt.quiz', $attempt);
+        }
+
         $attempt->load('quiz');
 
         return view('join.lobby', compact('attempt'));
@@ -68,10 +79,11 @@ class JoinController extends Controller
 
     public function status(Attempt $attempt)
     {
-    
+        $attempt->load('quiz');
 
         return response()->json([
             'started' => $attempt->quiz->started_at !== null,
+            'ended'   => $attempt->quiz->hasEnded(),
         ]);
     }
 
@@ -82,5 +94,11 @@ class JoinController extends Controller
             ->firstOrFail();
     }
 
- 
+    private function closed(Quiz $quiz)
+    {
+        return view('join.closed', [
+            'quiz'   => $quiz,
+            'reason' => $quiz->hasEnded() ? 'ended' : 'started',
+        ]);
+    }
 }

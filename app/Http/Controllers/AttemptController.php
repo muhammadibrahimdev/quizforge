@@ -25,12 +25,21 @@ class AttemptController extends Controller
             return redirect()->route('attempt.finished', $attempt);
         }
 
-        if (! $attempt->started_at && ! $attempt->quiz->started_at) {
-            return redirect()->route('attempt.lobby', $attempt);
+        if (!$attempt->started_at) {
+            if ($attempt->quiz->hasEnded()) {
+                $this->service->markMissed($attempt);
+
+                return redirect()->route('attempt.finished', $attempt);
+            }
+
+            if (!$attempt->quiz->started_at) {
+                return redirect()->route('attempt.lobby', $attempt);
+            }
         }
 
         $this->service->begin($attempt);
         $attempt->refresh();
+        $attempt->forceFill(['last_seen_at' => now()])->save();
 
         $state = $this->state($attempt);
         if ($state['finished']) {
@@ -38,25 +47,47 @@ class AttemptController extends Controller
         }
 
         $config = [
-            'state'       => $state,
-            'policy'      => $attempt->quiz->violation_policy,
+            'state' => $state,
+            'policy' => $attempt->quiz->violation_policy,
             'pendingAway' => $attempt->away_since !== null,
-            'csrf'        => csrf_token(),
-            'urls'        => [
+            'csrf' => csrf_token(),
+            'urls' => [
                 'answer' => route('attempt.answer', $attempt),
-                'away'   => route('attempt.away', $attempt),
-                'back'   => route('attempt.back', $attempt),
+                'away' => route('attempt.away', $attempt),
+                'back' => route('attempt.back', $attempt),
+                'ping' => route('attempt.ping', $attempt),
             ],
         ];
 
         return view('attempt.show', compact('attempt', 'config'));
     }
 
+    /** Heartbeat: tells the server this student is still here, and tells the student if the quiz is over. */
+    public function ping(Attempt $attempt): JsonResponse
+    {
+        $attempt->load('quiz');
+
+        if (!$attempt->isFinished() && $attempt->started_at && $attempt->remainingSeconds() <= 0) {
+            $this->service->finalize($attempt, 'auto_submitted');
+            $attempt->refresh();
+        }
+
+        if ($attempt->isFinished()) {
+            return response()->json(['finished' => true, 'redirect' => route('attempt.finished', $attempt)]);
+        }
+
+        $attempt->forceFill(['last_seen_at' => now()])->save();
+
+        return response()->json(['ok' => true]);
+    }
+
+    
+
     public function answer(Request $request, Attempt $attempt): JsonResponse
     {
         $attempt->load('quiz');
 
-        if ($attempt->isFinished() || ! $attempt->started_at) {
+        if ($attempt->isFinished() || !$attempt->started_at) {
             return $this->stateResponse($attempt);
         }
 
@@ -89,7 +120,7 @@ class AttemptController extends Controller
     /** The student left the quiz screen (tab, fullscreen or focus). The server notes the time. */
     public function away(Attempt $attempt)
     {
-        if (! $attempt->isFinished() && ! $attempt->away_since) {
+        if (!$attempt->isFinished() && !$attempt->away_since) {
             $attempt->forceFill(['away_since' => now()])->save();
         }
 
@@ -105,7 +136,7 @@ class AttemptController extends Controller
             return response()->json(['status' => 'finished', 'redirect' => route('attempt.finished', $attempt)]);
         }
 
-        if (! $attempt->away_since) {
+        if (!$attempt->away_since) {
             return response()->json(['status' => 'ok']);
         }
 
@@ -119,10 +150,10 @@ class AttemptController extends Controller
         $severity = $seconds > self::GRACE_SECONDS ? 'major' : 'minor';
 
         $attempt->violations()->create([
-            'reason'           => $reason,
-            'severity'         => $severity,
+            'reason' => $reason,
+            'severity' => $severity,
             'duration_seconds' => $seconds,
-            'occurred_at'      => now(),
+            'occurred_at' => now(),
         ]);
 
         if ($severity === 'minor') {
@@ -156,7 +187,7 @@ class AttemptController extends Controller
 
     public function finished(Attempt $attempt)
     {
-        if (! $attempt->isFinished()) {
+        if (!$attempt->isFinished()) {
             return redirect()->route('attempt.quiz', $attempt);
         }
 
@@ -179,7 +210,7 @@ class AttemptController extends Controller
 
         $current = $this->currentQuestion($attempt);
 
-        if (! $current) {
+        if (!$current) {
             $this->service->finalize($attempt);
 
             return ['finished' => true];
@@ -191,9 +222,9 @@ class AttemptController extends Controller
         if ($question->type !== 'short') {
             $byId = $question->options->keyBy('id');
             $options = collect($current->option_order)
-                ->map(fn ($id) => $byId->get($id))
+                ->map(fn($id) => $byId->get($id))
                 ->filter()
-                ->map(fn ($o) => ['id' => $o->id, 'body' => $o->body])
+                ->map(fn($o) => ['id' => $o->id, 'body' => $o->body])
                 ->values()
                 ->all();
         }
@@ -201,14 +232,14 @@ class AttemptController extends Controller
         return [
             'finished' => false,
             'question' => [
-                'id'      => $question->id,
-                'type'    => $question->type,
-                'body'    => $question->body,
-                'marks'   => $question->marks,
+                'id' => $question->id,
+                'type' => $question->type,
+                'body' => $question->body,
+                'marks' => $question->marks,
                 'options' => $options,
             ],
-            'number'    => $attempt->answers()->count() + 1,
-            'total'     => $attempt->attemptQuestions()->count(),
+            'number' => $attempt->answers()->count() + 1,
+            'total' => $attempt->attemptQuestions()->count(),
             'remaining' => $attempt->remainingSeconds(),
         ];
     }

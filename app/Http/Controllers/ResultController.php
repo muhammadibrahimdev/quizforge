@@ -9,14 +9,16 @@ use App\Models\Answer;
 use App\Services\GradingService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use App\Services\AttemptService;
 
 class ResultController extends Controller
 {
 
     /** JSON for the live lobby, polled every few seconds */
-    public function live(Quiz $quiz)
+    public function live(Quiz $quiz, AttemptService $service)
     {
         Gate::authorize('view', $quiz);
+        $service->sweep($quiz);
 
         $rows = $quiz->attempts()
             ->withCount('answers')
@@ -29,11 +31,14 @@ class ResultController extends Controller
                 'status' => $a->status,
                 'answered' => $a->answers_count,
                 'violations' => $a->violation_count,
+                'connected' => $a->status !== 'in_progress'
+                    || ($a->last_seen_at && $a->last_seen_at->gt(now()->subSeconds(30))),
                 'url' => route('results.show', $a),
             ]);
 
         return response()->json([
             'total' => $quiz->questions()->count(),
+            'phase' => $quiz->phase(),
             'attempts' => $rows,
         ]);
     }
@@ -98,9 +103,10 @@ class ResultController extends Controller
 
         return preg_match('/^[=+\-@\t\r]/', $value) ? "'" . $value : $value;
     }
-    public function index(Quiz $quiz)
+    public function index(Quiz $quiz, AttemptService $service)
     {
         Gate::authorize('view', $quiz);
+        $service->sweep($quiz);
 
         $attempts = $quiz->attempts()
             ->withCount(['answers as pending_count' => fn($q) => $q->where('grading_status', 'pending')])

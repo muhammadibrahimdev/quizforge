@@ -5,9 +5,57 @@ namespace App\Services;
 use App\Models\Attempt;
 use Illuminate\Support\Facades\DB;
 use App\Models\Answer;
+use App\Models\Quiz;
 
 class AttemptService
 {
+
+
+    /** A student who joined but never started before the quiz was over. */
+    public function markMissed(Attempt $attempt): void
+    {
+        $attempt->refresh();
+
+        if ($attempt->started_at || $attempt->isFinished()) {
+            return;
+        }
+
+        $attempt->forceFill(['status' => 'missed', 'submitted_at' => now(), 'score' => 0])->save();
+    }
+
+    /** Submit attempts whose time ran out. Called whenever the teacher's pages load. */
+    public function sweep(Quiz $quiz): void
+    {
+        foreach ($quiz->attempts()->with('quiz')->where('status', 'in_progress')->get() as $attempt) {
+            if ($attempt->remainingSeconds() <= 0) {
+                $this->finalize($attempt, 'auto_submitted');
+            }
+        }
+
+        if ($quiz->hasEnded()) {
+            foreach ($quiz->attempts()->where('status', 'joined')->get() as $attempt) {
+                $this->markMissed($attempt);
+            }
+        }
+    }
+
+    /** Teacher pressed "End quiz now". */
+    public function endNow(Quiz $quiz): void
+    {
+        $quiz->ended_at = $quiz->ended_at ?? now();
+        $quiz->save();
+
+        foreach ($quiz->attempts()->with('quiz')->where('status', 'in_progress')->get() as $attempt) {
+            $this->finalize($attempt, 'auto_submitted');
+        }
+
+        foreach ($quiz->attempts()->where('status', 'joined')->get() as $attempt) {
+            $this->markMissed($attempt);
+        }
+    }
+
+
+    
     /** Create this student's shuffled question order the first time they open the quiz. */
     public function begin(Attempt $attempt): void
     {

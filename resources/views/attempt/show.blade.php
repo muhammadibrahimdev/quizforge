@@ -1,11 +1,17 @@
 <x-guest-layout>
-    <style>[x-cloak] { display: none !important; }</style>
+    <style>
+        [x-cloak] {
+            display: none !important;
+        }
+    </style>
 
-    <div x-data="quizApp(@js($config))" @contextmenu.prevent @copy.prevent @cut.prevent @paste.prevent class="select-none">
+    <div x-data="quizApp(@js($config))" @contextmenu.prevent @copy.prevent @cut.prevent @paste.prevent
+        class="select-none">
 
         {{-- watermark with the student's name --}}
         <div class="pointer-events-none fixed inset-0 z-10 overflow-hidden select-none" aria-hidden="true">
-            <div class="absolute -inset-20 flex flex-wrap content-around justify-around -rotate-12 opacity-10 text-lg font-semibold text-gray-900">
+            <div
+                class="absolute -inset-20 flex flex-wrap content-around justify-around -rotate-12 opacity-10 text-lg font-semibold text-gray-900">
                 @for ($i = 0; $i < 40; $i++)
                     <span class="p-6">{{ $attempt->student_name }} · {{ $attempt->roll_no }}</span>
                 @endfor
@@ -21,18 +27,22 @@
                     <ul class="text-sm text-gray-600 text-left list-disc ps-5 space-y-1">
                         <li>The quiz opens in fullscreen.</li>
                         <li>Leaving fullscreen, switching tabs or windows is recorded.</li>
-                        <li x-show="cfg.policy === 'strict'">Leaving for more than 3 seconds submits your quiz immediately.</li>
-                        <li x-show="cfg.policy !== 'strict'">Leaving for more than 3 seconds gives a warning. The next time, your quiz is submitted automatically.</li>
+                        <li x-show="cfg.policy === 'strict'">Leaving for more than 3 seconds submits your quiz
+                            immediately.</li>
+                        <li x-show="cfg.policy !== 'strict'">Leaving for more than 3 seconds gives a warning. The next
+                            time, your quiz is submitted automatically.</li>
                         <li>You cannot go back to a previous question.</li>
                     </ul>
                     <p x-show="error" x-text="error" class="text-sm text-red-600"></p>
-                    <button type="button" @click="start()" class="px-4 py-2 bg-gray-800 text-white rounded-md">Start quiz in fullscreen</button>
+                    <button type="button" @click="start()" class="px-4 py-2 bg-gray-800 text-white rounded-md">Start
+                        quiz in fullscreen</button>
                 </div>
 
                 <div x-show="view === 'away'" class="space-y-4">
                     <h2 class="text-xl font-semibold text-red-700">You left the quiz screen</h2>
                     <p class="text-sm text-gray-600">This has been recorded. Return to the quiz now.</p>
-                    <button type="button" @click="resume()" class="px-4 py-2 bg-gray-800 text-white rounded-md">Return to quiz</button>
+                    <button type="button" @click="resume()" class="px-4 py-2 bg-gray-800 text-white rounded-md">Return
+                        to quiz</button>
                 </div>
 
                 <div x-show="view === 'wait'">
@@ -41,8 +51,10 @@
 
                 <div x-show="view === 'warning'" class="space-y-4">
                     <h2 class="text-xl font-semibold text-red-700">Warning</h2>
-                    <p class="text-sm text-gray-700">You were away from the quiz for more than 3 seconds. Your next violation will submit the quiz automatically.</p>
-                    <button type="button" @click="view = 'quiz'" class="px-4 py-2 bg-gray-800 text-white rounded-md">Continue quiz</button>
+                    <p class="text-sm text-gray-700">You were away from the quiz for more than 3 seconds. Your next
+                        violation will submit the quiz automatically.</p>
+                    <button type="button" @click="view = 'quiz'"
+                        class="px-4 py-2 bg-gray-800 text-white rounded-md">Continue quiz</button>
                 </div>
             </div>
         </div>
@@ -58,7 +70,8 @@
             <p class="text-xs text-gray-500"><span x-text="q.marks"></span> mark(s)</p>
 
             <template x-if="q.type === 'short'">
-                <textarea x-model="text" rows="4" class="mt-4 block w-full border-gray-300 rounded-md shadow-sm"></textarea>
+                <textarea x-model="text" rows="4"
+                    class="mt-4 block w-full border-gray-300 rounded-md shadow-sm"></textarea>
             </template>
 
             <div x-show="q.type !== 'short'" class="mt-4 space-y-2">
@@ -73,14 +86,16 @@
             <p x-show="error" x-text="error" class="mt-2 text-sm text-red-600"></p>
 
             <button type="button" @click="next()" :disabled="!canNext() || busy"
-                    class="mt-6 px-4 py-2 bg-gray-800 text-white rounded-md disabled:opacity-40 disabled:cursor-not-allowed"
-                    x-text="number === total ? 'Finish' : 'Next'"></button>
+                class="mt-6 px-4 py-2 bg-gray-800 text-white rounded-md disabled:opacity-40 disabled:cursor-not-allowed"
+                x-text="number === total ? 'Finish' : 'Next'"></button>
 
             <div class="mt-6 text-center" x-data="{ ask: false }">
-                <button type="button" x-show="!ask" @click="ask = true" class="text-sm text-red-600 underline">Leave quiz</button>
+                <button type="button" x-show="!ask" @click="ask = true" class="text-sm text-red-600 underline">Leave
+                    quiz</button>
                 <div x-show="ask" x-cloak class="text-sm text-gray-700">
                     Submit and leave? You cannot rejoin.
-                    <form method="POST" action="{{ route('attempt.leave', $attempt) }}" class="inline" @submit="monitoring = false">
+                    <form method="POST" action="{{ route('attempt.leave', $attempt) }}" class="inline"
+                        @submit="monitoring = false">
                         @csrf
                         <button class="ms-2 text-red-600 font-medium">Yes, leave</button>
                     </form>
@@ -124,11 +139,27 @@
                     document.addEventListener('fullscreenchange', () => this.check());
                     window.addEventListener('blur', () => this.check());
                     window.addEventListener('focus', () => this.check());
+
+                    setInterval(() => this.ping(), 10000);
                 },
 
                 clock() {
                     return String(Math.floor(this.left / 60)).padStart(2, '0') + ':' + String(this.left % 60).padStart(2, '0');
                 },
+
+                async ping() {
+                    if (this.reloading) return;
+                    try {
+                        const res = await fetch(cfg.urls.ping, {
+                            method: 'POST',
+                            headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': cfg.csrf },
+                        });
+                        if (!res.ok) return;
+                        const r = await res.json();
+                        if (r.redirect) { this.monitoring = false; location.href = r.redirect; }
+                    } catch (e) { /* ignore, try again */ }
+                },
+
 
                 canNext() {
                     return this.q.type === 'short' ? this.text.trim().length > 0 : this.chosen !== null;
@@ -176,7 +207,7 @@
 
                 async resume() {
                     if (this.fsSupported && !document.fullscreenElement) {
-                        try { await document.documentElement.requestFullscreen(); } catch (e) {}
+                        try { await document.documentElement.requestFullscreen(); } catch (e) { }
                     }
                     this.check();
                 },

@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use App\Http\Requests\QuizRequest;
 use App\Models\Quiz;
 use Illuminate\Support\Facades\Gate;
+use App\Services\AttemptService;
 
 class QuizController extends Controller
 {
@@ -19,6 +20,10 @@ class QuizController extends Controller
             return back()->withErrors(['publish' => 'Publish the quiz before starting it.']);
         }
 
+        if ($quiz->started_at || $quiz->ended_at) {
+            return back()->withErrors(['publish' => 'This quiz was already started. Use "Start over" to run it again.']);
+        }
+
         $quiz->started_at = now();
         $quiz->save();
 
@@ -29,12 +34,19 @@ class QuizController extends Controller
     {
         Gate::authorize('update', $quiz);
 
+        foreach ($quiz->attempts as $attempt) {
+            $attempt->answers()->delete();
+            $attempt->attemptQuestions()->delete();
+            $attempt->violations()->delete();
+            $attempt->delete();
+        }
+
         $quiz->started_at = null;
+        $quiz->ended_at = null;
         $quiz->save();
 
-        return back()->with('status', 'Quiz lobby reset.');
+        return back()->with('status', 'Quiz reset. All student attempts were deleted.');
     }
-
     public function publish(Quiz $quiz)
     {
         Gate::authorize('update', $quiz);
@@ -76,10 +88,13 @@ class QuizController extends Controller
         return redirect()->route('quizzes.show', $quiz)->with('status', 'Quiz created.');
     }
 
-    public function show(Quiz $quiz)
+    public function show(Quiz $quiz, AttemptService $attempts)
     {
         Gate::authorize('view', $quiz);
+
+        $attempts->sweep($quiz);
         $quiz->load('questions.options', 'attempts');
+
         return view('quizzes.show', compact('quiz'));
     }
 
@@ -101,5 +116,15 @@ class QuizController extends Controller
         Gate::authorize('delete', $quiz);
         $quiz->delete();
         return redirect()->route('quizzes.index')->with('status', 'Quiz deleted.');
+    }
+
+
+    public function end(Quiz $quiz, AttemptService $attempts)
+    {
+        Gate::authorize('update', $quiz);
+
+        $attempts->endNow($quiz);
+
+        return back()->with('status', 'Quiz ended. Everyone still attempting was submitted and the link is now closed.');
     }
 }

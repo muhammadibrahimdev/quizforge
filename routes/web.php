@@ -26,6 +26,7 @@ Route::post('attempt/{attempt:token}/leave', [AttemptController::class, 'leave']
 Route::get('attempt/{attempt:token}/finished', [AttemptController::class, 'finished'])->name('attempt.finished');
 Route::post('attempt/{attempt:token}/away', [AttemptController::class, 'away'])->name('attempt.away');
 Route::post('attempt/{attempt:token}/back', [AttemptController::class, 'back'])->name('attempt.back');
+Route::post('attempt/{attempt:token}/ping', [AttemptController::class, 'ping'])->name('attempt.ping');
 
 // Teacher side, add inside your existing auth group
 Route::post('quizzes/{quiz}/start', [QuizController::class, 'start'])->middleware('auth')->name('quizzes.start');
@@ -39,7 +40,7 @@ Route::post('quizzes/{quiz}/grade-pending', [ResultController::class, 'grade'])
     ->name('quizzes.grade');
 Route::get('quizzes/{quiz}/live', [ResultController::class, 'live'])->middleware('auth')->name('quizzes.live');
 Route::get('quizzes/{quiz}/export', [ResultController::class, 'export'])->middleware('auth')->name('quizzes.export');
-
+Route::post('quizzes/{quiz}/end', [QuizController::class, 'end'])->middleware('auth')->name('quizzes.end');
 
 
 Route::post('answers/{answer}/override', [ResultController::class, 'override'])->middleware('auth')->name('answers.override');

@@ -13,8 +13,8 @@
             try {
                 const r = await fetch(statusUrl, { headers: { 'Accept': 'application/json' } });
                 const d = await r.json();
-                if (d.started) window.location = quizUrl;
+                if (d.started || d.ended) window.location = quizUrl;
             } catch (e) { /* ignore, try again */ }
         }, 3000);
     </script>
-</x-guest-layout>   
+</x-guest-layout>

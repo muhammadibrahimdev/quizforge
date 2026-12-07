@@ -3,12 +3,64 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 
 class Quiz extends Model
 {
-    protected $fillable = ['title', 'subject', 'description', 'duration_minutes', 'shuffle', 'violation_policy', 'status'];
+    protected $fillable = ['title', 'subject', 'description', 'duration_minutes', 'shuffle', 'violation_policy', 'status', 'late_join_minutes'];
 
-    protected $casts = ['shuffle' => 'boolean', 'started_at' => 'datetime'];
+    protected $casts = [
+        'shuffle' => 'boolean',
+        'started_at' => 'datetime',
+        'ended_at' => 'datetime',
+    ];
+
+    /** When every student's own timer must be over (last possible joiner + full duration + 2 min buffer). */
+    public function endsAt(): ?Carbon
+    {
+        return $this->started_at?->copy()->addMinutes($this->late_join_minutes + $this->duration_minutes + 2);
+    }
+
+    public function joinClosesAt(): ?Carbon
+    {
+        return $this->started_at?->copy()->addMinutes($this->late_join_minutes);
+    }
+
+    public function hasEnded(): bool
+    {
+        if ($this->ended_at) {
+            return true;
+        }
+
+        $end = $this->endsAt();
+
+        return $end !== null && now()->greaterThanOrEqualTo($end);
+    }
+
+    public function isJoinable(): bool
+    {
+        if ($this->status !== 'published' || $this->hasEnded()) {
+            return false;
+        }
+
+        $closes = $this->joinClosesAt();
+
+        return $closes === null || now()->lessThan($closes);
+    }
+
+    /** draft | lobby | running | ended */
+    public function phase(): string
+    {
+        if ($this->status !== 'published') {
+            return 'draft';
+        }
+
+        if ($this->hasEnded()) {
+            return 'ended';
+        }
+
+        return $this->started_at ? 'running' : 'lobby';
+    }
 
     public function attempts()
     {

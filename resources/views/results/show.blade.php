@@ -83,7 +83,7 @@
             <h3 class="font-medium mb-3">Violation log</h3>
             @forelse ($attempt->violations as $v)
                 <p class="text-sm text-gray-700">
-                    {{ $v->occurred_at?->format('H:i:s') }} · {{ str_replace('_', ' ', $v->reason) }} ·
+                    {{ $v->occurred_at?->format('g:i:s A') }} · {{ str_replace('_', ' ', $v->reason) }} ·
                     {{ $v->duration_seconds }}s away · <b>{{ $v->severity }}</b>
                 </p>
             @empty
