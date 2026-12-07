@@ -293,3 +293,14 @@ img, svg { max-width: 100%; }
 .qf-meter > i { display: block; height: 100%; background: var(--qf-marigold); transition: width .3s ease; }
 .qf-score { font-family: var(--qf-font-display); font-weight: 800; font-size: clamp(2.6rem, 9vw, 3.6rem); line-height: 1; letter-spacing: -.03em; }
 .qf-empty { padding: 2rem 1.2rem; text-align: center; }
+
+
+
+/* finished page */
+.qf-result-icon {
+  display: grid; place-items: center; width: 4rem; height: 4rem; margin: 0 auto 1.1rem;
+  border-radius: 50%; font-family: var(--qf-font-display); font-weight: 800; font-size: 1.8rem;
+  background: var(--qf-mint-tint); color: #0F5F49;
+}
+.qf-result-icon.is-warn { background: var(--qf-rose-tint); color: var(--qf-rose); }
+.qf-result-icon.is-quiet { background: var(--qf-plum-tint); color: var(--qf-ink); }

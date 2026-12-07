@@ -13,10 +13,20 @@
                 <h1 class="qf-h2 qf-wrap">{{ $attempt->student_name }}</h1>
                 <x-attempt-status :attempt="$attempt" />
             </div>
-            <p class="qf-muted mt-1">{{ $attempt->roll_no }}, {{ $quiz->title }}</p>
+            <p class="qf-muted mt-1">{{ $attempt->roll_no }}, {{ $quiz->title }} </p>
         </section>
 
-        <x-flash />
+        <x-flash /> 
+
+    
+
+        @if ($attempt->endedByViolation())
+            <div class="qf-alert qf-alert-error">
+                Submitted automatically: this student left the quiz screen more than allowed ({{ $attempt->violation_count }} counted). Their answers up to that point were marked.
+            </div>
+        @endif
+
+       
 
         {{-- score --}}
         <section class="qf-card qf-card-pad flex flex-wrap items-center gap-x-10 gap-y-4">
@@ -24,11 +34,14 @@
                 <div class="qf-score">{{ $attempt->score !== null ? $fmt($attempt->score) : '-' }}</div>
                 <div class="qf-muted mt-2">out of {{ $fmt($totalMarks) }}, {{ $percent }}%</div>
             </div>
+            
             <div class="text-sm space-y-1">
                 <div><span class="qf-muted">Violations counted:</span> <b>{{ $attempt->violation_count }}</b></div>
                 <div><span class="qf-muted">Started:</span> <b>{{ $attempt->started_at?->format('g:i A') ?? 'Did not start' }}</b></div>
                 <div><span class="qf-muted">Submitted:</span> <b>{{ $attempt->submitted_at?->format('g:i A') ?? 'Not yet' }}</b></div>
+                
             </div>
+            
         </section>
 
         {{-- answers --}}

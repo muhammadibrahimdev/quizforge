@@ -15,6 +15,44 @@ class Attempt extends Model
         'last_seen_at' => 'datetime'
     ];
 
+
+    /** True when the quiz was submitted because the student left the screen too often. */
+    public function endedByViolation(): bool
+    {
+        if ($this->status !== 'auto_submitted') {
+            return false;
+        }
+
+        // same limits the quiz screen uses: strict ends at 1, warn-once ends at 2
+        $limit = $this->quiz->violation_policy === 'strict' ? 1 : 2;
+
+        return $this->violation_count >= $limit;
+    }
+
+    /** submitted | violation | teacher_ended | time_up | missed */
+    public function endReason(): string
+    {
+        if ($this->status === 'missed') {
+            return 'missed';
+        }
+
+        if ($this->endedByViolation()) {
+            return 'violation';
+        }
+
+        if ($this->status === 'auto_submitted') {
+            $endedAt = $this->quiz->ended_at;
+
+            if ($endedAt && $this->submitted_at && $this->submitted_at->gte($endedAt->copy()->subSeconds(2))) {
+                return 'teacher_ended';
+            }
+
+            return 'time_up';
+        }
+
+        return 'submitted';
+    }
+
     public function violations()
     {
         return $this->hasMany(Violation::class);
