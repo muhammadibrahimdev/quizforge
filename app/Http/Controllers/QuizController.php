@@ -73,7 +73,7 @@ class QuizController extends Controller
 
     public function index()
     {
-        $quizzes = auth()->user()->quizzes()->withCount('questions')->latest()->get();
+        $quizzes = auth()->user()->quizzes()->withCount(['questions', 'attempts'])->latest()->get();
         return view('quizzes.index', compact('quizzes'));
     }
 

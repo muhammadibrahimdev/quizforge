@@ -94,8 +94,7 @@
         </section>
     </main>
 
-    <footer class="qf-container py-10 text-sm qf-muted">QuizForge, a Quiz builder platfoorm for teachers and students.<<
-            /footer>
+    <footer class="qf-container py-10 text-sm qf-muted">QuizForge, a Quiz builder platfoorm for teachers and students.</footer>
 </body>
 
 </html>

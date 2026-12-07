@@ -208,3 +208,88 @@ a.qf-row:hover { background: #FFFBF6; }
   .qf-btn, .qf-input { transition: none; }
   .qf-badge-running::before { animation: none; }
 }
+
+
+
+
+/* ================= Part 2 ================= */
+img, svg { max-width: 100%; }
+.qf-wrap { overflow-wrap: anywhere; }
+.qf-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+
+/* rows wrap instead of overflowing on phones */
+.qf-row { flex-wrap: wrap; }
+.qf-row-main { flex: 1 1 14rem; min-width: 0; }
+.qf-row-side { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+
+/* stat tiles on small screens */
+.qf-stats > * { min-width: 0; }
+.qf-stat-label { overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+  .qf-stat { padding: .8rem; }
+  .qf-stat-label { font-size: .8rem; }
+  .qf-code-tile { width: 2.1rem; height: 2.7rem; font-size: 1.4rem; }
+}
+.qf-code { flex-wrap: nowrap; }
+.qf-code-lg .qf-code-tile { width: clamp(2.2rem, 11vw, 3rem); }
+
+/* tabs */
+.qf-tabs {
+  display: flex; gap: .35rem; padding: .35rem; background: #fff; border: 2px solid var(--qf-line);
+  border-radius: 999px; width: fit-content; max-width: 100%; overflow-x: auto;
+}
+.qf-tab {
+  padding: .5rem 1rem; border-radius: 999px; border: 0; background: transparent; cursor: pointer;
+  font: inherit; font-weight: 800; font-size: .92rem; color: var(--qf-ink-soft); white-space: nowrap;
+}
+.qf-tab:hover { color: var(--qf-ink); }
+.qf-tab.is-active { background: var(--qf-ink); color: #fff; }
+.qf-tab:focus-visible { outline: 3px solid var(--qf-ink); outline-offset: 2px; }
+
+/* chips (checkbox or radio that looks like a pill) */
+.qf-chip { position: relative; display: inline-flex; }
+.qf-chip input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.qf-chip span {
+  padding: .5rem 1rem; border-radius: 999px; background: #fff; border: 2px solid var(--qf-line);
+  font-weight: 800; font-size: .9rem;
+}
+.qf-chip input:checked + span { background: var(--qf-ink); border-color: var(--qf-ink); color: #fff; }
+.qf-chip input:focus-visible + span { outline: 3px solid var(--qf-marigold); outline-offset: 2px; }
+
+/* choice cards */
+.qf-choice { position: relative; display: block; }
+.qf-choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.qf-choice > div { height: 100%; padding: .9rem 1rem; border: 2px solid var(--qf-line); border-radius: var(--qf-radius); background: #fff; }
+.qf-choice input:checked + div { border-color: var(--qf-ink); background: var(--qf-marigold-tint); }
+.qf-choice input:focus-visible + div { outline: 3px solid var(--qf-ink); outline-offset: 2px; }
+.qf-check { width: 1.25rem; height: 1.25rem; accent-color: var(--qf-ink); flex: none; }
+
+/* share box */
+.qf-share { display: grid; gap: 1.5rem; }
+@media (min-width: 640px) { .qf-share { grid-template-columns: 1fr auto; align-items: center; } }
+.qf-qr { width: fit-content; padding: .75rem; background: #fff; border: 2px solid var(--qf-line); border-radius: var(--qf-radius); line-height: 0; }
+.qf-qr svg { max-width: 100%; height: auto; }
+.qf-copy { display: flex; gap: .5rem; }
+.qf-copy .qf-input { flex: 1; min-width: 0; }
+
+/* question list */
+.qf-q { padding: 1.1rem 1.2rem; }
+.qf-q + .qf-q { border-top: 2px solid var(--qf-line); }
+.qf-q-num {
+  display: grid; place-items: center; flex: none; width: 1.9rem; height: 1.9rem; border-radius: 50%;
+  background: var(--qf-plum-tint); color: var(--qf-ink); font-family: var(--qf-font-display); font-weight: 800; font-size: .9rem;
+}
+.qf-opt { display: flex; gap: .6rem; align-items: flex-start; margin-top: .4rem; padding: .5rem .75rem; border-radius: 12px; background: #FBF6EF; }
+.qf-opt.is-correct { background: var(--qf-mint-tint); color: #0F5F49; font-weight: 700; }
+.qf-pill.is-sm { padding: .15rem .65rem; font-size: .8rem; }
+.qf-badge-ok { background: var(--qf-mint-tint); color: #0F5F49; }
+
+/* question editor */
+.qf-optedit { display: flex; align-items: center; gap: .6rem; }
+.qf-optedit input[type=radio] { width: 1.4rem; height: 1.4rem; accent-color: var(--qf-ink); flex: none; }
+
+/* progress and score */
+.qf-meter { height: .45rem; border-radius: 999px; background: var(--qf-plum-tint); overflow: hidden; }
+.qf-meter > i { display: block; height: 100%; background: var(--qf-marigold); transition: width .3s ease; }
+.qf-score { font-family: var(--qf-font-display); font-weight: 800; font-size: clamp(2.6rem, 9vw, 3.6rem); line-height: 1; letter-spacing: -.03em; }
+.qf-empty { padding: 2rem 1.2rem; text-align: center; }

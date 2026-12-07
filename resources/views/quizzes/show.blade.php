@@ -1,284 +1,356 @@
 <x-app-layout>
-    <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800">{{ $quiz->title }}</h2>
-    </x-slot>
-    <div class="py-8 max-w-4xl mx-auto sm:px-6 lg:px-8 space-y-4">
+    @php
+        $phase = $quiz->phase();
+        $published = $quiz->status === 'published';
+        $joinUrl = $published ? url('/join/' . $quiz->join_code) : null;
+        $aiOpen = $quiz->questions->isEmpty() || $errors->hasAny(['instructions', 'count', 'types', 'difficulty']);
+        $typeLabels = ['mcq' => 'Multiple choice', 'true_false' => 'True or false', 'short' => 'Short answer'];
+    @endphp
 
-        @if (session('status'))
-            <div class="p-3 bg-green-100 text-green-800 rounded">{{ session('status') }}</div>
-        @endif
+    <div class="qf-container py-8 space-y-6" x-data="{ tab: @js($published ? 'live' : 'questions') }">
 
-        @error('publish')
-            <div class="p-3 bg-red-100 text-red-800 rounded">{{ $message }}</div>
-        @enderror
-
-        {{-- Quiz info and actions --}}
-        <div class="bg-white p-6 shadow sm:rounded-lg">
-            <p class="text-gray-600">{{ $quiz->description ?: 'No description.' }}</p>
-            <p class="mt-2 text-sm text-gray-500">
-                {{ $quiz->duration_minutes }} min · Policy: {{ $quiz->violation_policy }} · Status: {{ $quiz->status }}
-            </p>
-            <div class="mt-4 flex gap-4">
-                <a href="{{ route('quizzes.edit', $quiz) }}" class="text-indigo-600">Edit</a>
-                <a href="{{ route('quizzes.results', $quiz) }}" class="text-indigo-600">Results</a>
-
-                @if ($quiz->status === 'draft')
-                    <form method="POST" action="{{ route('quizzes.publish', $quiz) }}">
-                        @csrf
-                        <button class="text-green-700">Publish</button>
-                    </form>
-                @else
-                    <form method="POST" action="{{ route('quizzes.unpublish', $quiz) }}">
-                        @csrf
-                        <button class="text-yellow-700">Unpublish</button>
-                    </form>
-                @endif
-
-                <form method="POST" action="{{ route('quizzes.destroy', $quiz) }}"
-                    onsubmit="return confirm('Delete this quiz?')">
-                    @csrf
-                    @method('DELETE')
-                    <button class="text-red-600">Delete</button>
-                </form>
-            </div>
-        </div>
-
-        @if ($quiz->status === 'published')
-            {{-- Share with students --}}
-            @php $joinUrl = url('/join/' . $quiz->join_code); @endphp
-            <div class="bg-white p-6 shadow sm:rounded-lg">
-                <h3 class="font-medium">Share with students</h3>
-                <div class="mt-4 flex flex-col sm:flex-row gap-6 items-start">
-                    <div>{!! QrCode::size(180)->generate($joinUrl) !!}</div>
-                    <div class="space-y-2">
-                        <div class="text-sm text-gray-500">Join code</div>
-                        <div class="text-3xl font-bold tracking-widest">{{ $quiz->join_code }}</div>
-                        <div class="text-sm text-gray-500">Link</div>
-                        <input readonly value="{{ $joinUrl }}" onclick="this.select()"
-                            class="w-full border-gray-300 rounded-md text-sm">
+        {{-- header --}}
+        <section>
+            <a href="{{ route('quizzes.index') }}" class="qf-link text-sm">My quizzes</a>
+            <div class="mt-3 flex flex-wrap items-start justify-between gap-4">
+                <div style="flex: 1 1 18rem; min-width: 0">
+                    <div class="flex flex-wrap items-center gap-3">
+                        <h1 class="qf-h2 qf-wrap">{{ $quiz->title }}</h1>
+                        <x-phase-badge :quiz="$quiz" />
                     </div>
+                    <p class="qf-muted mt-2">
+                        {{ $quiz->questions->count() }} {{ \Illuminate\Support\Str::plural('question', $quiz->questions->count()) }},
+                        {{ $quiz->duration_minutes }} min,
+                        {{ $quiz->violation_policy === 'strict' ? 'strict mode' : 'warn once' }}
+                    </p>
+                    @if ($quiz->description)
+                        <p class="mt-2 qf-wrap" style="max-width: 40rem">{{ $quiz->description }}</p>
+                    @endif
+                </div>
+
+                <div class="qf-actions">
+                    <a href="{{ route('quizzes.edit', $quiz) }}" class="qf-btn qf-btn-ghost qf-btn-sm">Edit details</a>
+                    <a href="{{ route('quizzes.results', $quiz) }}" class="qf-btn qf-btn-ghost qf-btn-sm">Results</a>
+
+                    @if ($published)
+                        <form method="POST" action="{{ route('quizzes.unpublish', $quiz) }}">
+                            @csrf
+                            <button class="qf-btn qf-btn-ghost qf-btn-sm">Unpublish</button>
+                        </form>
+                    @else
+                        <form method="POST" action="{{ route('quizzes.publish', $quiz) }}">
+                            @csrf
+                            <button class="qf-btn qf-btn-primary qf-btn-sm">Publish quiz</button>
+                        </form>
+                    @endif
+
+                    <form method="POST" action="{{ route('quizzes.destroy', $quiz) }}"
+                          onsubmit="return confirm('Delete this quiz and all its results?')">
+                        @csrf
+                        @method('DELETE')
+                        <button class="qf-btn qf-btn-danger qf-btn-sm">Delete</button>
+                    </form>
                 </div>
             </div>
+        </section>
 
-            
-{{-- Live lobby --}}
-@php $phase = $quiz->phase(); @endphp
-<div class="bg-white p-6 shadow sm:rounded-lg" x-data="liveLobby(@js(route('quizzes.live', $quiz)), @js($phase))">
-    <div class="flex justify-between items-center">
-        <h3 class="font-medium">Live lobby</h3>
-        <span class="text-xs text-gray-500">updates every 4 seconds</span>
-    </div>
+        <x-flash />
 
-    <p class="mt-2 text-sm text-gray-600">
-        <span x-text="counts.waiting"></span> waiting ·
-        <span x-text="counts.attempting"></span> attempting ·
-        <span x-text="counts.disconnected"></span> disconnected ·
-        <span x-text="counts.done"></span> submitted
-    </p>
+        {{-- tabs --}}
+        <div class="qf-tabs" role="tablist">
+            <button type="button" role="tab" class="qf-tab" :class="tab === 'questions' ? 'is-active' : ''"
+                    :aria-selected="tab === 'questions'" @click="tab = 'questions'">
+                Questions ({{ $quiz->questions->count() }})
+            </button>
+            @if ($published)
+                <button type="button" role="tab" class="qf-tab" :class="tab === 'live' ? 'is-active' : ''"
+                        :aria-selected="tab === 'live'" @click="tab = 'live'">
+                    Share and live
+                </button>
+            @endif
+        </div>
 
-    <div class="mt-3 overflow-x-auto">
-        <table class="min-w-full text-sm">
-            <thead class="text-left text-gray-500">
-                <tr>
-                    <th class="py-1 pe-4">Student</th>
-                    <th class="py-1 pe-4">Roll no</th>
-                    <th class="py-1 pe-4">Status</th>
-                    <th class="py-1 pe-4">Progress</th>
-                    <th class="py-1 pe-4">Violations</th>
-                    <th></th>
-                </tr>
-            </thead>
-            <tbody>
-                <template x-for="a in attempts" :key="a.id">
-                    <tr class="border-t">
-                        <td class="py-1 pe-4" x-text="a.name"></td>
-                        <td class="py-1 pe-4" x-text="a.roll"></td>
-                        <td class="py-1 pe-4" :class="a.status === 'in_progress' && !a.connected ? 'text-amber-600 font-medium' : ''" x-text="label(a)"></td>
-                        <td class="py-1 pe-4" x-text="a.answered + ' / ' + total"></td>
-                        <td class="py-1 pe-4" :class="a.violations > 0 ? 'text-red-600 font-medium' : ''" x-text="a.violations"></td>
-                        <td class="py-1"><a :href="a.url" class="text-indigo-600">Details</a></td>
-                    </tr>
-                </template>
-                <tr x-show="attempts.length === 0">
-                    <td colspan="6" class="py-3 text-gray-500">Nobody has joined yet.</td>
-                </tr>
-            </tbody>
-        </table>
-    </div>
+        {{-- ============ Share and live ============ --}}
+        @if ($published)
+            <div x-show="tab === 'live'" x-cloak class="space-y-6">
 
-    <div class="mt-4 flex flex-wrap items-center gap-3">
-        @if ($phase === 'lobby')
-            <form method="POST" action="{{ route('quizzes.start', $quiz) }}">
-                @csrf
-                <x-primary-button>Start quiz for everyone</x-primary-button>
-            </form>
-        @elseif ($phase === 'running')
-            <span class="text-green-700 text-sm">
-                Started at {{ $quiz->started_at->format('g:i A') }}.
-                New students can join until {{ $quiz->joinClosesAt()->format('g:i A') }}.
-            </span>
-            <form method="POST" action="{{ route('quizzes.end', $quiz) }}"
-                  onsubmit="return confirm('End the quiz now? Everyone still attempting will be submitted.')">
-                @csrf
-                <button class="px-3 py-1.5 bg-red-600 text-white rounded-md text-sm">End quiz now</button>
-            </form>
-        @else
-            <span class="text-gray-600 text-sm">
-                Quiz ended at {{ ($quiz->ended_at ?? $quiz->endsAt())->format('g:i A') }}. The join link is closed.
-            </span>
-        @endif
+                <section class="qf-card qf-card-pad">
+                    <h2 class="qf-h3">Share with students</h2>
 
-        @if ($phase !== 'lobby')
-            <form method="POST" action="{{ route('quizzes.reset', $quiz) }}"
-                  onsubmit="return confirm('Start over? This deletes ALL student attempts and results for this quiz.')">
-                @csrf
-                <button class="text-sm text-yellow-700 underline">Start over (deletes results)</button>
-            </form>
-        @endif
-    </div>
-</div>
+                    @if ($phase === 'ended')
+                        <p class="qf-muted mt-2">This quiz has ended and its link is closed. Use "Start over" below to run it again.</p>
+                    @else
+                        <div class="qf-share mt-5">
+                            <div class="space-y-5">
+                                <div>
+                                    <div class="qf-label">Quiz code</div>
+                                    <div class="qf-code qf-code-lg">
+                                        @foreach (str_split($quiz->join_code) as $char)
+                                            <span class="qf-code-tile">{{ $char }}</span>
+                                        @endforeach
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="qf-label" for="join-link">Link</label>
+                                    <div class="qf-copy" x-data="{ copied: false }">
+                                        <input id="join-link" readonly value="{{ $joinUrl }}" onclick="this.select()" class="qf-input">
+                                        <button type="button" class="qf-btn qf-btn-dark"
+                                                @click="navigator.clipboard.writeText(@js($joinUrl)).then(() => { copied = true; setTimeout(() => copied = false, 1800) })"
+                                                x-text="copied ? 'Copied' : 'Copy'"></button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="qf-qr">{!! QrCode::size(170)->generate($joinUrl) !!}</div>
+                        </div>
+                    @endif
+                </section>
 
-<script>
-    function liveLobby(url, phase) {
-        return {
-            attempts: [],
-            total: 0,
-            phase,
-
-            get counts() {
-                const live = this.attempts.filter(a => a.status === 'in_progress');
-                return {
-                    waiting: this.attempts.filter(a => a.status === 'joined').length,
-                    attempting: live.filter(a => a.connected).length,
-                    disconnected: live.filter(a => !a.connected).length,
-                    done: this.attempts.filter(a => ['submitted', 'auto_submitted'].includes(a.status)).length,
-                };
-            },
-
-            label(a) {
-                if (a.status === 'in_progress' && !a.connected) return 'Disconnected';
-                return { joined: 'Waiting', in_progress: 'Attempting', submitted: 'Submitted', auto_submitted: 'Auto-submitted', missed: 'Did not start' }[a.status] || a.status;
-            },
-
-            init() {
-                this.load();
-                setInterval(() => this.load(), 4000);
-            },
-
-            async load() {
-                try {
-                    const r = await fetch(url, { headers: { 'Accept': 'application/json' } });
-                    if (!r.ok) return;
-                    const d = await r.json();
-                    this.attempts = d.attempts;
-                    this.total = d.total;
-                    if (d.phase !== this.phase) location.reload(); // quiz ended on its own: refresh the buttons
-                } catch (e) { /* try again next time */ }
-            },
-        };
-    }
-</script>
-        @endif
-
-        @if ($quiz->status === 'draft')
-            {{-- Generate questions with AI --}}
-            <div class="bg-white p-6 shadow sm:rounded-lg">
-                <h3 class="font-medium">Generate questions with AI</h3>
-                <p class="text-sm text-gray-500">Describe the topic, or paste your paper pattern. Generated questions are
-                    added to this quiz and you can edit or delete them.</p>
-
-                @error('ai')
-                    <div class="mt-3 p-3 bg-red-100 text-red-800 rounded text-sm">{{ $message }}</div>
-                @enderror
-
-                <form method="POST" action="{{ route('quizzes.generate', $quiz) }}" class="mt-4 space-y-3"
-                    x-data="{ loading: false }" @submit="loading = true">
-                    @csrf
+                <section class="qf-card" x-data="liveLobby(@js(route('quizzes.live', $quiz)), @js($phase))">
+                    <div class="p-5" style="border-bottom: 2px solid var(--qf-line)">
+                        <h2 class="qf-h3">Live view</h2>
+                        <p class="text-sm qf-muted mt-1">
+                            <span x-text="counts.waiting"></span> waiting,
+                            <span x-text="counts.attempting"></span> attempting,
+                            <span x-text="counts.disconnected"></span> disconnected,
+                            <span x-text="counts.done"></span> submitted. Updates every 4 seconds.
+                        </p>
+                    </div>
 
                     <div>
-                        <textarea name="instructions" rows="4" required
-                            placeholder="Example: Chapter 3 on SDLC models. Include waterfall, agile and spiral."
-                            class="block w-full border-gray-300 rounded-md shadow-sm">{{ old('instructions') }}</textarea>
-                        <x-input-error :messages="$errors->get('instructions')" class="mt-1" />
+                        <template x-for="a in attempts" :key="a.id">
+                            <div class="qf-row" style="border-top: 2px solid var(--qf-line)">
+                                <div class="qf-row-main">
+                                    <div class="font-bold qf-wrap" x-text="a.name"></div>
+                                    <div class="text-sm qf-muted" x-text="a.roll"></div>
+                                    <div class="qf-meter mt-2" x-show="a.status === 'in_progress'"><i :style="'width:' + pct(a) + '%'"></i></div>
+                                </div>
+                                <div class="qf-row-side">
+                                    <span class="text-sm qf-muted" x-show="a.status === 'in_progress'" x-text="a.answered + ' of ' + total"></span>
+                                    <span class="qf-badge" :class="badge(a)" x-text="label(a)"></span>
+                                    <span class="qf-badge qf-badge-danger" x-show="a.violations > 0"
+                                          x-text="a.violations + (a.violations === 1 ? ' violation' : ' violations')"></span>
+                                    <a :href="a.url" class="qf-link text-sm">Details</a>
+                                </div>
+                            </div>
+                        </template>
+                        <p x-show="attempts.length === 0" class="qf-empty qf-muted" style="border-top: 2px solid var(--qf-line)">
+                            Nobody has joined yet. Share the code above.
+                        </p>
                     </div>
 
-                    <div class="flex flex-wrap gap-4 items-end">
-                        <div>
-                            <label class="text-sm text-gray-600">Questions (max 30)</label>
-                            <input type="number" name="count" min="1" max="30" value="{{ old('count', 10) }}"
-                                class="block mt-1 w-28 border-gray-300 rounded-md shadow-sm">
-                            <x-input-error :messages="$errors->get('count')" class="mt-1" />
-                        </div>
-                        <div>
-                            <label class="text-sm text-gray-600">Difficulty</label>
-                            <select name="difficulty" class="block mt-1 border-gray-300 rounded-md shadow-sm">
-                                @foreach (['easy', 'medium', 'hard'] as $d)
-                                    <option value="{{ $d }}" @selected(old('difficulty', 'medium') === $d)>
-                                        {{ ucfirst($d) }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                        <div class="text-sm">
-                            <label class="me-3"><input type="checkbox" name="types[]" value="mcq"
-                                    @checked(in_array('mcq', old('types', ['mcq'])))> MCQ</label>
-                            <label class="me-3"><input type="checkbox" name="types[]" value="true_false"
-                                    @checked(in_array('true_false', old('types', [])))> True/False</label>
-                            <label><input type="checkbox" name="types[]" value="short"
-                                    @checked(in_array('short', old('types', [])))> Short answer</label>
-                        </div>
-                    </div>
-                    <x-input-error :messages="$errors->get('types')" class="mt-1" />
+                    <div class="p-5 qf-actions" style="border-top: 2px solid var(--qf-line)">
+                        @if ($phase === 'lobby')
+                            <form method="POST" action="{{ route('quizzes.start', $quiz) }}">
+                                @csrf
+                                <button class="qf-btn qf-btn-primary">Start quiz for everyone</button>
+                            </form>
+                        @elseif ($phase === 'running')
+                            <span class="text-sm font-bold" style="color: #0F5F49">
+                                Started at {{ $quiz->started_at->format('g:i A') }}.
+                                @if ($quiz->isJoinable())
+                                    New students can join until {{ $quiz->joinClosesAt()->format('g:i A') }}.
+                                @else
+                                    Late joining is closed.
+                                @endif
+                            </span>
+                            <form method="POST" action="{{ route('quizzes.end', $quiz) }}"
+                                  onsubmit="return confirm('End the quiz now? Everyone still attempting will be submitted.')">
+                                @csrf
+                                <button class="qf-btn qf-btn-dark qf-btn-sm">End quiz now</button>
+                            </form>
+                        @else
+                            <span class="text-sm qf-muted">
+                                Ended at {{ ($quiz->ended_at ?? $quiz->endsAt())->format('g:i A') }}.
+                            </span>
+                        @endif
 
-                    <button type="submit" :disabled="loading"
-                        class="px-4 py-2 bg-gray-800 text-white rounded-md disabled:opacity-50">
-                        <span x-show="!loading">Generate questions</span>
-                        <span x-show="loading" x-cloak>Generating... 30 questions can take 1 to 2 minutes</span>
-                    </button>
-                </form>
+                        @if ($phase !== 'lobby')
+                            <form method="POST" action="{{ route('quizzes.reset', $quiz) }}"
+                                  onsubmit="return confirm('Start over? This deletes ALL student attempts and results for this quiz.')">
+                                @csrf
+                                <button class="qf-btn qf-btn-danger qf-btn-sm">Start over (deletes results)</button>
+                            </form>
+                        @endif
+                    </div>
+                </section>
             </div>
         @endif
 
-        {{-- Questions --}}
-        <div class="bg-white p-6 shadow sm:rounded-lg">
-            <div class="flex justify-between items-center">
-                <h3 class="font-medium">Questions ({{ $quiz->questions->count() }})</h3>
-                <a href="{{ route('quizzes.questions.create', $quiz) }}" class="text-indigo-600">+ Add question</a>
-            </div>
+        {{-- ============ Questions ============ --}}
+        <div x-show="tab === 'questions'" x-cloak class="space-y-6">
 
-            <div class="mt-4 divide-y">
-                @forelse ($quiz->questions as $question)
-                    <div class="py-3">
-                        <div class="flex justify-between">
-                            <div class="font-medium">{{ $loop->iteration }}. {{ $question->body }}
-                                <span class="text-xs text-gray-500">({{ $question->type }}, {{ $question->marks }}
-                                    marks)</span>
+            @if ($quiz->status === 'draft')
+                <section class="qf-card qf-card-pad" x-data="{ open: @js($aiOpen), loading: false }">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div style="flex: 1 1 16rem">
+                            <h2 class="qf-h3">Write questions with AI</h2>
+                            <p class="qf-muted text-sm mt-1">Describe the topic or paste your paper pattern. You can edit every question afterwards.</p>
+                        </div>
+                        <button type="button" class="qf-btn qf-btn-ghost qf-btn-sm" x-show="!open" @click="open = true">Open</button>
+                    </div>
+
+                    <form method="POST" action="{{ route('quizzes.generate', $quiz) }}" class="mt-5 space-y-5"
+                          x-show="open" x-cloak @submit="loading = true">
+                        @csrf
+
+                        <div>
+                            <x-input-label for="instructions" value="What should the quiz cover?" />
+                            <textarea id="instructions" name="instructions" rows="4" required class="qf-input"
+                                      placeholder="Chapter 3 on SDLC models. Include waterfall, agile and spiral.">{{ old('instructions') }}</textarea>
+                            <x-input-error :messages="$errors->get('instructions')" />
+                        </div>
+
+                        <div class="grid gap-5 sm:grid-cols-2">
+                            <div>
+                                <x-input-label for="count" value="How many questions (up to 30)" />
+                                <x-text-input id="count" type="number" min="1" max="30" name="count" :value="old('count', 10)" />
+                                <x-input-error :messages="$errors->get('count')" />
                             </div>
-                            <div class="flex gap-3 text-sm">
-                                <a href="{{ route('questions.edit', $question) }}" class="text-indigo-600">Edit</a>
+                            <div>
+                                <x-input-label for="difficulty" value="Difficulty" />
+                                <select id="difficulty" name="difficulty" class="qf-input">
+                                    @foreach (['easy' => 'Easy', 'medium' => 'Medium', 'hard' => 'Hard'] as $value => $label)
+                                        <option value="{{ $value }}" @selected(old('difficulty', 'medium') === $value)>{{ $label }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+
+                        <div>
+                            <span class="qf-label">Question types</span>
+                            <div class="flex flex-wrap gap-2">
+                                @foreach ($typeLabels as $value => $label)
+                                    <label class="qf-chip">
+                                        <input type="checkbox" name="types[]" value="{{ $value }}" @checked(in_array($value, old('types', ['mcq'])))>
+                                        <span>{{ $label }}</span>
+                                    </label>
+                                @endforeach
+                            </div>
+                            <x-input-error :messages="$errors->get('types')" />
+                        </div>
+
+                        <button type="submit" class="qf-btn qf-btn-primary" :disabled="loading">
+                            <span x-show="!loading">Write the questions</span>
+                            <span x-show="loading" x-cloak>Writing questions, this can take up to 2 minutes</span>
+                        </button>
+                    </form>
+                </section>
+            @endif
+
+            <section class="qf-card">
+                <div class="flex flex-wrap items-center justify-between gap-3 p-5" style="border-bottom: 2px solid var(--qf-line)">
+                    <h2 class="qf-h3">Questions</h2>
+                    <a href="{{ route('quizzes.questions.create', $quiz) }}" class="qf-btn qf-btn-ghost qf-btn-sm">Add a question</a>
+                </div>
+
+                @forelse ($quiz->questions as $question)
+                    <article class="qf-q">
+                        <div class="flex flex-wrap items-start justify-between gap-3">
+                            <div class="flex gap-3" style="flex: 1 1 16rem; min-width: 0">
+                                <span class="qf-q-num">{{ $loop->iteration }}</span>
+                                <div style="min-width: 0">
+                                    <p class="font-bold qf-wrap">{{ $question->body }}</p>
+                                    <div class="mt-1 flex flex-wrap items-center gap-2 text-sm">
+                                        <span class="qf-badge qf-badge-draft">{{ $typeLabels[$question->type] ?? $question->type }}</span>
+                                        <span class="qf-muted">{{ $question->marks }} {{ \Illuminate\Support\Str::plural('mark', $question->marks) }}</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="qf-actions">
+                                <a href="{{ route('questions.edit', $question) }}" class="qf-btn qf-btn-ghost qf-btn-sm">Edit</a>
                                 <form method="POST" action="{{ route('questions.destroy', $question) }}"
-                                    onsubmit="return confirm('Delete this question?')">
+                                      onsubmit="return confirm('Delete this question?')">
                                     @csrf
                                     @method('DELETE')
-                                    <button class="text-red-600">Delete</button>
+                                    <button class="qf-btn qf-btn-danger qf-btn-sm">Delete</button>
                                 </form>
                             </div>
                         </div>
-                        @if ($question->type === 'short')
-                            <p class="text-sm text-gray-600 mt-1">Model answer: {{ $question->model_answer }}</p>
-                        @else
-                            <ul class="text-sm mt-1">
+
+                        <div style="margin-left: 2.8rem">
+                            @if ($question->type === 'short')
+                                <div class="qf-opt is-correct">
+                                    <span class="sr-only">Model answer:</span>
+                                    <span class="qf-wrap">{{ $question->model_answer }}</span>
+                                </div>
+                                @if (!empty($question->keywords))
+                                    <div class="mt-2 flex flex-wrap items-center gap-2">
+                                        <span class="text-sm qf-muted">Keywords</span>
+                                        @foreach ($question->keywords as $keyword)
+                                            <span class="qf-pill is-sm">{{ $keyword }}</span>
+                                        @endforeach
+                                    </div>
+                                @endif
+                            @else
                                 @foreach ($question->options as $option)
-                                    <li class="{{ $option->is_correct ? 'text-green-700 font-medium' : 'text-gray-600' }}">
-                                        {{ $option->is_correct ? '✔' : '•' }} {{ $option->body }}
-                                    </li>
+                                    <div class="qf-opt {{ $option->is_correct ? 'is-correct' : '' }}">
+                                        <span aria-hidden="true">{{ $option->is_correct ? '✓' : '○' }}</span>
+                                        @if ($option->is_correct)<span class="sr-only">Correct answer:</span>@endif
+                                        <span class="qf-wrap">{{ $option->body }}</span>
+                                    </div>
                                 @endforeach
-                            </ul>
-                        @endif
-                    </div>
+                            @endif
+                        </div>
+                    </article>
                 @empty
-                    <p class="text-gray-500 text-sm">No questions yet.</p>
+                    <div class="qf-empty">
+                        <h3 class="qf-h3">No questions yet</h3>
+                        <p class="qf-muted mt-2">Use the AI box above, or add a question yourself.</p>
+                    </div>
                 @endforelse
-            </div>
+            </section>
         </div>
     </div>
+
+    @if ($published)
+        <script>
+            function liveLobby(url, phase) {
+                return {
+                    attempts: [],
+                    total: 0,
+                    phase,
+
+                    get counts() {
+                        const live = this.attempts.filter(a => a.status === 'in_progress');
+                        return {
+                            waiting: this.attempts.filter(a => a.status === 'joined').length,
+                            attempting: live.filter(a => a.connected).length,
+                            disconnected: live.filter(a => !a.connected).length,
+                            done: this.attempts.filter(a => ['submitted', 'auto_submitted'].includes(a.status)).length,
+                        };
+                    },
+
+                    label(a) {
+                        if (a.status === 'in_progress' && !a.connected) return 'Disconnected';
+                        return { joined: 'Waiting', in_progress: 'Attempting', submitted: 'Submitted', auto_submitted: 'Auto-submitted', missed: 'Did not start' }[a.status] || a.status;
+                    },
+
+                    badge(a) {
+                        if (a.status === 'in_progress' && !a.connected) return 'qf-badge-danger';
+                        return { joined: 'qf-badge-draft', in_progress: 'qf-badge-running', submitted: 'qf-badge-ended', auto_submitted: 'qf-badge-lobby', missed: 'qf-badge-draft' }[a.status] || 'qf-badge-draft';
+                    },
+
+                    pct(a) {
+                        return this.total > 0 ? Math.min(100, Math.round((a.answered / this.total) * 100)) : 0;
+                    },
+
+                    init() {
+                        this.load();
+                        setInterval(() => this.load(), 4000);
+                    },
+
+                    async load() {
+                        try {
+                            const r = await fetch(url, { headers: { 'Accept': 'application/json' } });
+                            if (!r.ok) return;
+                            const d = await r.json();
+                            this.attempts = d.attempts;
+                            this.total = d.total;
+                            if (d.phase !== this.phase) location.reload();
+                        } catch (e) { /* try again next time */ }
+                    },
+                };
+            }
+        </script>
+    @endif
 </x-app-layout>

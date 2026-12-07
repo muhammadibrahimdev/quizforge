@@ -6,68 +6,86 @@
         ? strtolower($q->options->firstWhere('is_correct', true)?->body ?? 'true') : 'true';
 @endphp
 
-<div x-data="{ type: '{{ old('type', $q->type ?? 'mcq') }}' }">
+<div x-data="{ type: @js(old('type', $q->type ?? 'mcq')) }" class="space-y-5">
+
     <div>
-        <x-input-label for="type" value="Question type" />
-        <select id="type" name="type" x-model="type" class="block mt-1 w-full border-gray-300 rounded-md shadow-sm">
-            <option value="mcq">Multiple choice (MCQ)</option>
-            <option value="true_false">True / False</option>
-            <option value="short">Short answer</option>
-        </select>
-        <x-input-error :messages="$errors->get('type')" class="mt-2" />
+        <span class="qf-label">Question type</span>
+        <div class="flex flex-wrap gap-2">
+            @foreach (['mcq' => 'Multiple choice', 'true_false' => 'True or false', 'short' => 'Short answer'] as $value => $label)
+                <label class="qf-chip">
+                    <input type="radio" name="type" value="{{ $value }}" x-model="type">
+                    <span>{{ $label }}</span>
+                </label>
+            @endforeach
+        </div>
+        <x-input-error :messages="$errors->get('type')" />
     </div>
 
-    <div class="mt-4">
+    <div>
         <x-input-label for="body" value="Question" />
-        <textarea id="body" name="body" rows="3" class="block mt-1 w-full border-gray-300 rounded-md shadow-sm">{{ old('body', $q->body ?? '') }}</textarea>
-        <x-input-error :messages="$errors->get('body')" class="mt-2" />
+        <textarea id="body" name="body" rows="3" class="qf-input">{{ old('body', $q->body ?? '') }}</textarea>
+        <x-input-error :messages="$errors->get('body')" />
     </div>
 
-    <div class="mt-4">
+    <div>
         <x-input-label for="marks" value="Marks" />
-        <x-text-input id="marks" type="number" name="marks" class="block mt-1 w-32" :value="old('marks', $q->marks ?? 1)" />
-        <x-input-error :messages="$errors->get('marks')" class="mt-2" />
+        <x-text-input id="marks" type="number" min="1" max="100" name="marks" style="max-width: 8rem" :value="old('marks', $q->marks ?? 1)" />
+        <x-input-error :messages="$errors->get('marks')" />
     </div>
 
-    {{-- MCQ --}}
-    <div x-show="type === 'mcq'" class="mt-4 space-y-2">
-        <x-input-label value="Options (select the correct one)" />
+    {{-- multiple choice --}}
+    <div x-show="type === 'mcq'" x-cloak class="space-y-3">
+        <span class="qf-label">Answer options. Select the correct one.</span>
         @for ($i = 0; $i < 4; $i++)
-            <div class="flex items-center gap-2">
-                <input type="radio" name="correct" value="{{ $i }}" @checked((string) old('correct', $correctIdx) === (string) $i)>
-                <input type="text" name="options[]" value="{{ old('options.' . $i, $opts[$i] ?? '') }}"
-                       placeholder="Option {{ $i + 1 }}" class="w-full border-gray-300 rounded-md shadow-sm">
+            <div>
+                <div class="qf-optedit">
+                    <input type="radio" name="correct" value="{{ $i }}" aria-label="Option {{ $i + 1 }} is correct"
+                           @checked((string) old('correct', $correctIdx) === (string) $i)>
+                    <input type="text" name="options[]" class="qf-input" placeholder="Option {{ $i + 1 }}"
+                           value="{{ old('options.' . $i, $opts[$i] ?? '') }}">
+                </div>
+                <x-input-error :messages="$errors->get('options.' . $i)" />
             </div>
-            <x-input-error :messages="$errors->get('options.' . $i)" />
         @endfor
         <x-input-error :messages="$errors->get('options')" />
         <x-input-error :messages="$errors->get('correct')" />
     </div>
 
-    {{-- True / False --}}
-    <div x-show="type === 'true_false'" class="mt-4">
-        <x-input-label value="Correct answer" />
-        <label class="me-4"><input type="radio" name="tf_answer" value="true" @checked(old('tf_answer', $tf) === 'true')> True</label>
-        <label><input type="radio" name="tf_answer" value="false" @checked(old('tf_answer', $tf) === 'false')> False</label>
-        <x-input-error :messages="$errors->get('tf_answer')" class="mt-2" />
+    {{-- true or false --}}
+    <div x-show="type === 'true_false'" x-cloak>
+        <span class="qf-label">Correct answer</span>
+        <div class="grid gap-3 sm:grid-cols-2">
+            <label class="qf-choice">
+                <input type="radio" name="tf_answer" value="true" @checked(old('tf_answer', $tf) === 'true')>
+                <div class="font-bold">True</div>
+            </label>
+            <label class="qf-choice">
+                <input type="radio" name="tf_answer" value="false" @checked(old('tf_answer', $tf) === 'false')>
+                <div class="font-bold">False</div>
+            </label>
+        </div>
+        <x-input-error :messages="$errors->get('tf_answer')" />
     </div>
 
-    {{-- Short answer --}}
-    <div x-show="type === 'short'" class="mt-4 space-y-4">
+    {{-- short answer --}}
+    <div x-show="type === 'short'" x-cloak class="space-y-5">
         <div>
             <x-input-label for="model_answer" value="Model answer" />
-            <textarea id="model_answer" name="model_answer" rows="3" class="block mt-1 w-full border-gray-300 rounded-md shadow-sm">{{ old('model_answer', $q->model_answer ?? '') }}</textarea>
-            <x-input-error :messages="$errors->get('model_answer')" class="mt-2" />
+            <textarea id="model_answer" name="model_answer" rows="3" class="qf-input">{{ old('model_answer', $q->model_answer ?? '') }}</textarea>
+            <x-input-error :messages="$errors->get('model_answer')" />
         </div>
         <div>
-            <x-input-label for="keywords" value="Keywords (comma separated)" />
-            <x-text-input id="keywords" name="keywords" class="block mt-1 w-full" :value="old('keywords', $q && $q->keywords ? implode(', ', $q->keywords) : '')" />
-            <x-input-error :messages="$errors->get('keywords')" class="mt-2" />
+            <x-input-label for="keywords" value="Keywords" />
+            <x-text-input id="keywords" name="keywords" placeholder="needs, present, future, generations"
+                          :value="old('keywords', $q && $q->keywords ? implode(', ', $q->keywords) : '')" />
+            <p class="qf-hint">Separate with commas. Use 3 to 6 single words that every correct answer contains. Answers that match are marked instantly, and the rest are checked by AI.</p>
+            <x-input-error :messages="$errors->get('keywords')" />
         </div>
     </div>
 
-    <div class="mt-4">
+    <div>
         <x-input-label for="explanation" value="Explanation (optional)" />
-        <textarea id="explanation" name="explanation" rows="2" class="block mt-1 w-full border-gray-300 rounded-md shadow-sm">{{ old('explanation', $q->explanation ?? '') }}</textarea>
+        <textarea id="explanation" name="explanation" rows="2" class="qf-input">{{ old('explanation', $q->explanation ?? '') }}</textarea>
+        <p class="qf-hint">A note for you. Students don't see it.</p>
     </div>
 </div>

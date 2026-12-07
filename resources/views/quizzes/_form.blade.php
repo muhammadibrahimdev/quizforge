@@ -1,54 +1,60 @@
 @php $quiz = $quiz ?? null; @endphp
 
 <div>
-    <x-input-label for="title" :value="__('Title')" />
-    <x-text-input id="title" class="block mt-1 w-full" name="title" :value="old('title', $quiz->title ?? '')"
-        required />
-    <x-input-error :messages="$errors->get('title')" class="mt-2" />
+    <x-input-label for="title" value="Quiz title" />
+    <x-text-input id="title" name="title" :value="old('title', $quiz->title ?? '')" placeholder="e.g. Software Engineering, Chapter 3" required autofocus />
+    <x-input-error :messages="$errors->get('title')" />
 </div>
 
-<div class="mt-4">
-    <x-input-label for="subject" :value="__('Subject')" />
-    <x-text-input id="subject" class="block mt-1 w-full" name="subject" :value="old('subject', $quiz->subject ?? '')" />
-    <x-input-error :messages="$errors->get('subject')" class="mt-2" />
+<div>
+    <x-input-label for="subject" value="Subject (optional)" />
+    <x-text-input id="subject" name="subject" :value="old('subject', $quiz->subject ?? '')" />
+    <x-input-error :messages="$errors->get('subject')" />
 </div>
 
-<div class="mt-4">
-    <x-input-label for="description" :value="__('Description')" />
-    <textarea id="description" name="description" rows="3"
-        class="block mt-1 w-full border-gray-300 rounded-md shadow-sm">{{ old('description', $quiz->description ?? '') }}</textarea>
-    <x-input-error :messages="$errors->get('description')" class="mt-2" />
+<div>
+    <x-input-label for="description" value="Description (optional)" />
+    <textarea id="description" name="description" rows="3" class="qf-input" placeholder="Shown to you only. Students see the title.">{{ old('description', $quiz->description ?? '') }}</textarea>
+    <x-input-error :messages="$errors->get('description')" />
 </div>
 
-<div class="mt-4">
-    <x-input-label for="duration_minutes" :value="__('Duration (minutes)')" />
-    <x-text-input id="duration_minutes" type="number" class="block mt-1 w-full" name="duration_minutes"
-        :value="old('duration_minutes', $quiz->duration_minutes ?? 30)" required />
-    <x-input-error :messages="$errors->get('duration_minutes')" class="mt-2" />
+<div class="grid gap-5 sm:grid-cols-2">
+    <div>
+        <x-input-label for="duration_minutes" value="Time per student (minutes)" />
+        <x-text-input id="duration_minutes" type="number" min="1" max="300" name="duration_minutes" :value="old('duration_minutes', $quiz->duration_minutes ?? 30)" required />
+        <x-input-error :messages="$errors->get('duration_minutes')" />
+    </div>
+    <div>
+        <x-input-label for="late_join_minutes" value="Late joining allowed for (minutes)" />
+        <x-text-input id="late_join_minutes" type="number" min="0" max="60" name="late_join_minutes" :value="old('late_join_minutes', $quiz->late_join_minutes ?? 5)" required />
+        <p class="qf-hint">Counted from the moment you press Start.</p>
+        <x-input-error :messages="$errors->get('late_join_minutes')" />
+    </div>
 </div>
 
-<div class="mt-4">
-    <x-input-label for="late_join_minutes" :value="__('Students can still join for (minutes after start)')" />
-    <x-text-input id="late_join_minutes" type="number" class="block mt-1 w-full" name="late_join_minutes"
-        :value="old('late_join_minutes', $quiz->late_join_minutes ?? 5)" required />
-    <x-input-error :messages="$errors->get('late_join_minutes')" class="mt-2" />
+<div>
+    <span class="qf-label">When a student leaves the quiz screen</span>
+    @php $policy = old('violation_policy', $quiz->violation_policy ?? 'warning'); @endphp
+    <div class="grid gap-3 sm:grid-cols-2">
+        <label class="qf-choice">
+            <input type="radio" name="violation_policy" value="warning" @checked($policy === 'warning')>
+            <div>
+                <div class="font-bold">Warn once</div>
+                <div class="text-sm qf-muted">Leaving for more than 3 seconds gives a warning. The next time submits the quiz.</div>
+            </div>
+        </label>
+        <label class="qf-choice">
+            <input type="radio" name="violation_policy" value="strict" @checked($policy === 'strict')>
+            <div>
+                <div class="font-bold">Strict</div>
+                <div class="text-sm qf-muted">Leaving for more than 3 seconds submits the quiz right away.</div>
+            </div>
+        </label>
+    </div>
+    <x-input-error :messages="$errors->get('violation_policy')" />
 </div>
 
-<div class="mt-4">
-    <x-input-label for="violation_policy" :value="__('Violation policy')" />
-    <select id="violation_policy" name="violation_policy"
-        class="block mt-1 w-full border-gray-300 rounded-md shadow-sm">
-        <option value="warning" @selected(old('violation_policy', $quiz->violation_policy ?? 'warning') === 'warning')>
-            Warning first, then auto-submit</option>
-        <option value="strict" @selected(old('violation_policy', $quiz->violation_policy ?? '') === 'strict')>Strict:
-            auto-submit on first violation</option>
-    </select>
-    <x-input-error :messages="$errors->get('violation_policy')" class="mt-2" />
-</div>
-
-<div class="mt-4">
-    <label class="inline-flex items-center">
-        <input type="checkbox" name="shuffle" value="1" class="rounded border-gray-300" @checked(old('shuffle', $quiz->shuffle ?? true))>
-        <span class="ms-2 text-sm text-gray-600">Shuffle questions and options for each student</span>
-    </label>
-</div>
+<label class="flex items-center gap-3">
+    <input type="checkbox" name="shuffle" value="1" class="qf-check" @checked(old('shuffle', $quiz->shuffle ?? true))>
+    <span class="font-bold">Shuffle questions and options for each student</span>
+</label>
