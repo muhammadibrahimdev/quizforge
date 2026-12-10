@@ -17,6 +17,9 @@ class AttemptController extends Controller
     {
     }
 
+
+
+
     public function show(Attempt $attempt)
     {
         $attempt->load('quiz');
@@ -81,7 +84,7 @@ class AttemptController extends Controller
         return response()->json(['ok' => true]);
     }
 
-    
+
 
     public function answer(Request $request, Attempt $attempt): JsonResponse
     {
@@ -192,8 +195,32 @@ class AttemptController extends Controller
         }
 
         $attempt->load('quiz');
+        $quiz = $attempt->quiz;
 
-        return view('attempt.finished', compact('attempt'));
+        $published = $quiz->resultsPublished() && $attempt->status !== 'missed';
+        $showReview = $published && $quiz->results_mode === 'review';
+
+        $answers = collect();
+        if ($showReview) {
+            $attempt->load(['attemptQuestions.question.options', 'answers.option']);
+            $answers = $attempt->answers->keyBy('question_id');
+        }
+
+        return view('attempt.finished', [
+            'attempt' => $attempt,
+            'published' => $published,
+            'showReview' => $showReview,
+            'answers' => $answers,
+            'totalMarks' => $quiz->questions()->sum('marks'),
+            'pendingCount' => $attempt->answers()->where('grading_status', 'pending')->count(),
+        ]);
+    }
+
+    public function resultStatus(Attempt $attempt)
+    {
+        $attempt->load('quiz');
+
+        return response()->json(['published' => $attempt->quiz->resultsPublished()]);
     }
 
     private function state(Attempt $attempt): array

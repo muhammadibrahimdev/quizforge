@@ -11,8 +11,40 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use App\Services\AttemptService;
 
+
 class ResultController extends Controller
 {
+
+
+    public function publish(Request $request, Quiz $quiz, AttemptService $service)
+    {
+        Gate::authorize('update', $quiz);
+        $service->sweep($quiz);
+
+        if (!$quiz->hasEnded()) {
+            return back()->withErrors(['publish' => 'End the quiz before publishing results, so nobody sees answers while others are still attempting.']);
+        }
+
+        $data = $request->validate(['mode' => ['required', 'in:score,review']]);
+
+        $quiz->forceFill([
+            'results_mode' => $data['mode'],
+            'results_published_at' => $quiz->results_published_at ?? now(),
+        ])->save();
+
+        return back()->with('status', $data['mode'] === 'review'
+            ? 'Results published. Students can see their score and review their answers.'
+            : 'Results published. Students can see their score.');
+    }
+
+    public function hide(Quiz $quiz)
+    {
+        Gate::authorize('update', $quiz);
+
+        $quiz->forceFill(['results_published_at' => null, 'results_mode' => null])->save();
+
+        return back()->with('status', 'Results hidden. Students see the "results coming" message again.');
+    }
 
     /** JSON for the live lobby, polled every few seconds */
     public function live(Quiz $quiz, AttemptService $service)

@@ -66,6 +66,12 @@ Route::get('/dashboard', \App\Http\Controllers\DashboardController::class)
     ->middleware(['auth', 'verified'])
     ->name('dashboard');
 
+
+
+Route::post('quizzes/{quiz}/results/publish', [ResultController::class, 'publish'])->middleware('auth')->name('quizzes.results.publish');
+Route::post('quizzes/{quiz}/results/hide', [ResultController::class, 'hide'])->middleware('auth')->name('quizzes.results.hide');
+Route::get('attempt/{attempt:token}/result-status', [AttemptController::class, 'resultStatus'])->name('attempt.result-status');
+
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');

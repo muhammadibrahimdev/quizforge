@@ -13,7 +13,13 @@ class Quiz extends Model
         'shuffle' => 'boolean',
         'started_at' => 'datetime',
         'ended_at' => 'datetime',
+        'results_published_at' => 'datetime',
     ];
+
+    public function resultsPublished(): bool
+    {
+        return $this->results_published_at !== null;
+    }
 
     /** When every student's own timer must be over (last possible joiner + full duration + 2 min buffer). */
     public function endsAt(): ?Carbon

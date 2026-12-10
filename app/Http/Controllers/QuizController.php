@@ -43,6 +43,8 @@ class QuizController extends Controller
 
         $quiz->started_at = null;
         $quiz->ended_at = null;
+        $quiz->results_published_at = null;
+        $quiz->results_mode = null;
         $quiz->save();
 
         return back()->with('status', 'Quiz reset. All student attempts were deleted.');
