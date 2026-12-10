@@ -52,13 +52,15 @@
                 <div class="qf-card qf-list">
                     @foreach ($recent as $quiz)
                         <a href="{{ route('quizzes.show', $quiz) }}" class="qf-row">
-                            <div>
-                                <div class="font-bold">{{ $quiz->title }}</div>
+                            <div class="qf-row-main">
+                                <div class="font-bold qf-wrap">{{ $quiz->title }}</div>
                                 <div class="text-sm qf-muted">
-                                    {{ $quiz->questions_count }} {{ \Illuminate\Support\Str::plural('question', $quiz->questions_count) }}, {{ $quiz->duration_minutes }} min
+                                    {{ $quiz->questions_count }}
+                                    {{ \Illuminate\Support\Str::plural('question', $quiz->questions_count) }},
+                                    {{ $quiz->duration_minutes }} min
                                 </div>
                             </div>
-                            <x-phase-badge :quiz="$quiz" />
+                            <div class="qf-row-side"><x-phase-badge :quiz="$quiz" /></div>
                         </a>
                     @endforeach
                 </div>
