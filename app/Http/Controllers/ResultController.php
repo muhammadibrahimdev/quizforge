@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers;
 
+
+use App\Services\ResultsExport;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use App\Models\Attempt;
 use App\Models\Quiz;
 use Illuminate\Support\Facades\Gate;
@@ -75,36 +78,20 @@ class ResultController extends Controller
         ]);
     }
 
-    public function export(Quiz $quiz)
+    public function export(Quiz $quiz, ResultsExport $export, AttemptService $service)
     {
         Gate::authorize('view', $quiz);
+        $service->sweep($quiz);
 
-        $totalMarks = $quiz->questions()->sum('marks');
-        $filename = 'results-' . Str::slug($quiz->title) . '.csv';
+        $spreadsheet = $export->build($quiz);
+        $name = (Str::slug($quiz->title) ?: 'quiz') . '-results.xlsx';
 
-        return response()->streamDownload(function () use ($quiz, $totalMarks) {
-            $out = fopen('php://output', 'w');
-            fwrite($out, "\xEF\xBB\xBF"); // lets Excel read the file as UTF-8
-            fputcsv($out, ['Name', 'Roll no', 'Status', 'Score', 'Total marks', 'Violations', 'Submitted at'], ',', '"', '\\');
-
-            foreach ($quiz->attempts()->orderBy('roll_no')->cursor() as $a) {
-                $row = [
-                    $a->student_name,
-                    $a->roll_no,
-                    str_replace('_', ' ', $a->status),
-                    $a->score !== null ? (float) $a->score : '',
-                    $totalMarks,
-                    $a->violation_count,
-                    $a->submitted_at?->format('Y-m-d H:i:s'),
-                ];
-
-                fputcsv($out, array_map(fn($v) => $this->safeCell($v), $row), ',', '"', '\\');
-            }
-
-            fclose($out);
-        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+        return response()->streamDownload(function () use ($spreadsheet) {
+            (new Xlsx($spreadsheet))->save('php://output');
+        }, $name, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
     }
-
     public function override(Request $request, Answer $answer)
     {
         $attempt = $answer->attempt;
@@ -129,12 +116,7 @@ class ResultController extends Controller
     }
 
     /** Students type their own names, so stop a cell starting with = + - @ from running as an Excel formula. */
-    private function safeCell($value): string
-    {
-        $value = (string) $value;
 
-        return preg_match('/^[=+\-@\t\r]/', $value) ? "'" . $value : $value;
-    }
     public function index(Quiz $quiz, AttemptService $service)
     {
         Gate::authorize('view', $quiz);
