@@ -45,7 +45,7 @@ class ResultsExport
 
         $attempts = $quiz->attempts()->with(['answers', 'violations'])->get();
         // endReason() and deadline() read the quiz, so hand it over instead of loading it once per student
-        $attempts->each(fn (Attempt $a) => $a->setRelation('quiz', $quiz));
+        $attempts->each(fn(Attempt $a) => $a->setRelation('quiz', $quiz));
 
         $spreadsheet = new Spreadsheet();
         $spreadsheet->getProperties()->setCreator('QuizForge')->setTitle($quiz->title . ' results');
@@ -77,19 +77,19 @@ class ResultsExport
         );
 
         $scored = $attempts
-            ->filter(fn ($a) => $this->isScored($a))
-            ->sort(fn ($a, $b) => [-(float) $a->score, mb_strtolower($a->student_name)] <=> [-(float) $b->score, mb_strtolower($b->student_name)])
+            ->filter(fn($a) => $this->isScored($a))
+            ->sort(fn($a, $b) => [-(float) $a->score, mb_strtolower($a->student_name)] <=> [-(float) $b->score, mb_strtolower($b->student_name)])
             ->values();
 
         $others = $attempts
-            ->reject(fn ($a) => $this->isScored($a))
-            ->sortBy(fn ($a) => mb_strtolower($a->student_name))
+            ->reject(fn($a) => $this->isScored($a))
+            ->sortBy(fn($a) => mb_strtolower($a->student_name))
             ->values();
 
         $rows = $scored->concat($others)->values();
 
         // summary tiles
-        $scores = $scored->map(fn ($a) => (float) $a->score);
+        $scores = $scored->map(fn($a) => (float) $a->score);
         $none = $scores->isEmpty();
 
         $this->tile($sheet, 'A', 'B', 'Students finished', $scored->count());
@@ -101,7 +101,17 @@ class ResultsExport
         $sheet->getRowDimension(6)->setRowHeight(10);
 
         $this->headerRow($sheet, $headerRow, [
-            'Rank', 'Name', 'Roll no', 'Status', 'Score', 'Out of', 'Percent', 'Violations', 'Time taken', 'Submitted at', 'Notes',
+            'Rank',
+            'Name',
+            'Roll no',
+            'Status',
+            'Score',
+            'Out of',
+            'Percent',
+            'Violations',
+            'Time taken',
+            'Submitted at',
+            'Notes',
         ]);
         $sheet->freezePane('A' . ($headerRow + 1));
 
@@ -117,9 +127,9 @@ class ResultsExport
 
         // base look for the whole table, then per-row touches on top
         $sheet->getStyle("A{$first}:{$last}{$lastRow}")->applyFromArray([
-            'font'      => ['color' => ['rgb' => self::INK]],
+            'font' => ['color' => ['rgb' => self::INK]],
             'alignment' => ['vertical' => Alignment::VERTICAL_CENTER],
-            'borders'   => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => self::LINE]]],
+            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => self::LINE]]],
         ]);
         foreach (['A', 'E', 'F', 'G', 'H', 'I'] as $col) {
             $sheet->getStyle("{$col}{$first}:{$col}{$lastRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
@@ -135,7 +145,7 @@ class ResultsExport
 
             $rank = '-';
             if ($isScored) {
-                $rank = 1 + $scored->filter(fn ($x) => (float) $x->score > (float) $a->score)->count();
+                $rank = 1 + $scored->filter(fn($x) => (float) $x->score > (float) $a->score)->count();
             }
 
             $this->putRow($sheet, $r, [
@@ -200,7 +210,7 @@ class ResultsExport
 
         $this->put($sheet, 'B', $row, 'How scores were spread');
         $sheet->getStyle("B{$row}:{$last}{$row}")->applyFromArray([
-            'font'    => ['bold' => true, 'size' => 13, 'color' => ['rgb' => self::INK]],
+            'font' => ['bold' => true, 'size' => 13, 'color' => ['rgb' => self::INK]],
             'borders' => ['bottom' => ['borderStyle' => Border::BORDER_MEDIUM, 'color' => ['rgb' => self::MARIGOLD]]],
         ]);
         $sheet->getRowDimension($row)->setRowHeight(24);
@@ -235,24 +245,34 @@ class ResultsExport
         $headerRow = 4;
 
         $finished = $attempts->filter(
-            fn ($a) => in_array($a->status, ['submitted', 'auto_submitted'], true) && $a->started_at
+            fn($a) => in_array($a->status, ['submitted', 'auto_submitted'], true) && $a->started_at
         );
         $n = $finished->count();
-        $answers = $finished->flatMap(fn ($a) => $a->answers)->groupBy('question_id');
-        $anyPending = $finished->flatMap(fn ($a) => $a->answers)->where('grading_status', 'pending')->isNotEmpty();
+        $answers = $finished->flatMap(fn($a) => $a->answers)->groupBy('question_id');
+        $anyPending = $finished->flatMap(fn($a) => $a->answers)->where('grading_status', 'pending')->isNotEmpty();
 
         $this->widths($sheet, [6, 58, 17, 8, 11, 12, 8, 12, 13, 14, 13, 20]);
         $this->titleBlock(
             $sheet,
             'Question analysis',
             $quiz->title . '. Based on ' . $n . ' ' . ($n === 1 ? 'student' : 'students') . ' who finished.'
-                . ($anyPending ? ' Short answers not marked yet are left out of the marks.' : ''),
+            . ($anyPending ? ' Short answers not marked yet are left out of the marks.' : ''),
             $last
         );
 
         $this->headerRow($sheet, $headerRow, [
-            '#', 'Question', 'Type', 'Marks', 'Fully correct', 'Partly correct', 'Wrong', 'Not answered',
-            'Not marked yet', '% fully correct', 'Average marks', 'How it went',
+            '#',
+            'Question',
+            'Type',
+            'Marks',
+            'Fully correct',
+            'Partly correct',
+            'Wrong',
+            'Not answered',
+            'Not marked yet',
+            '% fully correct',
+            'Average marks',
+            'How it went',
         ]);
         $sheet->freezePane('A' . ($headerRow + 1));
 
@@ -267,9 +287,9 @@ class ResultsExport
         $lastRow = $headerRow + $questions->count();
 
         $sheet->getStyle("A{$first}:{$last}{$lastRow}")->applyFromArray([
-            'font'      => ['color' => ['rgb' => self::INK]],
+            'font' => ['color' => ['rgb' => self::INK]],
             'alignment' => ['vertical' => Alignment::VERTICAL_CENTER],
-            'borders'   => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => self::LINE]]],
+            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => self::LINE]]],
         ]);
         foreach (['A', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K'] as $col) {
             $sheet->getStyle("{$col}{$first}:{$col}{$lastRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
@@ -284,14 +304,14 @@ class ResultsExport
             $given = $answers->get($q->id, collect());
             $graded = $given->where('grading_status', 'graded');
 
-            $full = $graded->filter(fn ($x) => (float) $x->marks_awarded >= $max)->count();
-            $partial = $graded->filter(fn ($x) => (float) $x->marks_awarded > 0 && (float) $x->marks_awarded < $max)->count();
+            $full = $graded->filter(fn($x) => (float) $x->marks_awarded >= $max)->count();
+            $partial = $graded->filter(fn($x) => (float) $x->marks_awarded > 0 && (float) $x->marks_awarded < $max)->count();
             $wrong = $graded->count() - $full - $partial;
             $pending = $given->where('grading_status', 'pending')->count();
             $blank = max(0, $n - $given->count());
 
             $fraction = $n > 0 ? $full / $n : null;
-            $average = $n > 0 ? round($graded->sum(fn ($x) => (float) $x->marks_awarded) / $n, 2) : null;
+            $average = $n > 0 ? round($graded->sum(fn($x) => (float) $x->marks_awarded) / $n, 2) : null;
 
             $this->putRow($sheet, $r, [
                 $i + 1,
@@ -338,20 +358,20 @@ class ResultsExport
         $headerRow = 4;
 
         $events = collect();
-        foreach ($attempts->sortBy(fn ($a) => mb_strtolower($a->student_name)) as $a) {
-            foreach ($a->violations->sortBy(fn ($v) => $v->occurred_at?->getTimestamp() ?? 0) as $v) {
+        foreach ($attempts->sortBy(fn($a) => mb_strtolower($a->student_name)) as $a) {
+            foreach ($a->violations->sortBy(fn($v) => $v->occurred_at?->getTimestamp() ?? 0) as $v) {
                 $events->push([$a, $v]);
             }
         }
-        $students = $events->map(fn ($e) => $e[0]->id)->unique()->count();
+        $students = $events->map(fn($e) => $e[0]->id)->unique()->count();
 
         $this->widths($sheet, [28, 18, 22, 24, 18, 20]);
         $this->titleBlock(
             $sheet,
             'Violations',
             $events->count() . ' ' . ($events->count() === 1 ? 'event' : 'events') . ' from ' . $students . ' '
-                . ($students === 1 ? 'student' : 'students')
-                . '. Leaving the quiz screen for more than 3 seconds counts as a violation. Every third short absence counts too.',
+            . ($students === 1 ? 'student' : 'students')
+            . '. Leaving the quiz screen for more than 3 seconds counts as a violation. Every third short absence counts too.',
             $last
         );
 
@@ -369,9 +389,9 @@ class ResultsExport
         $lastRow = $headerRow + $events->count();
 
         $sheet->getStyle("A{$first}:{$last}{$lastRow}")->applyFromArray([
-            'font'      => ['color' => ['rgb' => self::INK]],
+            'font' => ['color' => ['rgb' => self::INK]],
             'alignment' => ['vertical' => Alignment::VERTICAL_CENTER],
-            'borders'   => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => self::LINE]]],
+            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => self::LINE]]],
         ]);
         foreach (['E', 'F'] as $col) {
             $sheet->getStyle("{$col}{$first}:{$col}{$lastRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
@@ -414,21 +434,21 @@ class ResultsExport
         $sheet->mergeCells("A1:{$lastCol}1");
         $this->put($sheet, 'A', 1, $title);
         $sheet->getStyle("A1:{$lastCol}1")->applyFromArray([
-            'font'      => ['bold' => true, 'size' => 20, 'color' => ['rgb' => self::INK]],
+            'font' => ['bold' => true, 'size' => 20, 'color' => ['rgb' => self::INK]],
             'alignment' => ['vertical' => Alignment::VERTICAL_CENTER],
-            'borders'   => ['bottom' => ['borderStyle' => Border::BORDER_MEDIUM, 'color' => ['rgb' => self::MARIGOLD]]],
+            'borders' => ['bottom' => ['borderStyle' => Border::BORDER_MEDIUM, 'color' => ['rgb' => self::MARIGOLD]]],
         ]);
         $sheet->getRowDimension(1)->setRowHeight(34);
 
         $sheet->mergeCells("A2:{$lastCol}2");
         $this->put($sheet, 'A', 2, $subtitle);
         $sheet->getStyle("A2:{$lastCol}2")->applyFromArray([
-            'font'      => ['size' => 10, 'color' => ['rgb' => self::SOFT]],
+            'font' => ['size' => 10, 'color' => ['rgb' => self::SOFT]],
             'alignment' => ['vertical' => Alignment::VERTICAL_CENTER],
         ]);
         $sheet->getRowDimension(2)->setRowHeight(20);
 
-        $sheet->getSheetView()->setShowGridLines(false);
+        $sheet->setShowGridlines(false);
     }
 
     /** One summary tile: a small label over a big value, spread across a few columns. */
@@ -440,9 +460,9 @@ class ResultsExport
         $this->put($sheet, $from, 5, $value);
 
         $sheet->getStyle("{$from}4:{$to}5")->applyFromArray([
-            'fill'      => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => self::PLUM_TINT]],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => self::PLUM_TINT]],
             'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
-            'borders'   => ['outline' => ['borderStyle' => Border::BORDER_THICK, 'color' => ['rgb' => 'FFFFFF']]],
+            'borders' => ['outline' => ['borderStyle' => Border::BORDER_THICK, 'color' => ['rgb' => 'FFFFFF']]],
         ]);
         $sheet->getStyle("{$from}4:{$to}4")->applyFromArray(['font' => ['size' => 9, 'color' => ['rgb' => self::SOFT]]]);
         $sheet->getStyle("{$from}5:{$to}5")->applyFromArray(['font' => ['size' => 18, 'bold' => true, 'color' => ['rgb' => self::INK]]]);
@@ -456,10 +476,10 @@ class ResultsExport
         $last = Coordinate::stringFromColumnIndex(count($labels));
 
         $sheet->getStyle("A{$row}:{$last}{$row}")->applyFromArray([
-            'font'      => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
-            'fill'      => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => self::INK]],
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => self::INK]],
             'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER, 'wrapText' => true],
-            'borders'   => ['bottom' => ['borderStyle' => Border::BORDER_MEDIUM, 'color' => ['rgb' => self::MARIGOLD]]],
+            'borders' => ['bottom' => ['borderStyle' => Border::BORDER_MEDIUM, 'color' => ['rgb' => self::MARIGOLD]]],
         ]);
         $sheet->getRowDimension($row)->setRowHeight(28);
     }
@@ -469,7 +489,7 @@ class ResultsExport
         $sheet->mergeCells("A{$row}:{$lastCol}{$row}");
         $this->put($sheet, 'A', $row, $message);
         $sheet->getStyle("A{$row}:{$lastCol}{$row}")->applyFromArray([
-            'font'      => ['italic' => true, 'color' => ['rgb' => self::SOFT]],
+            'font' => ['italic' => true, 'color' => ['rgb' => self::SOFT]],
             'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
         ]);
         $sheet->getRowDimension($row)->setRowHeight(36);
@@ -538,23 +558,23 @@ class ResultsExport
 
     private function statusLabel(Attempt $a): string
     {
-        if (! $a->isFinished()) {
+        if (!$a->isFinished()) {
             return $a->status === 'in_progress' ? 'Still attempting' : 'Waiting in lobby';
         }
 
         return match ($a->endReason()) {
-            'violation'     => 'Auto-submitted (left quiz screen)',
+            'violation' => 'Auto-submitted (left quiz screen)',
             'teacher_ended' => 'Ended by teacher',
-            'time_up'       => 'Time ran out',
-            'missed'        => 'Did not start',
-            default         => 'Submitted',
+            'time_up' => 'Time ran out',
+            'missed' => 'Did not start',
+            default => 'Submitted',
         };
     }
 
     /** Capped at the quiz duration: a student who closed the browser would otherwise show hours. */
     private function timeTaken(Attempt $a, Quiz $quiz): ?string
     {
-        if (! $a->started_at || ! $a->submitted_at) {
+        if (!$a->started_at || !$a->submitted_at) {
             return null;
         }
 
@@ -566,7 +586,7 @@ class ResultsExport
 
     private function submittedAt(Attempt $a): ?string
     {
-        if (! $a->submitted_at || $a->status === 'missed') {
+        if (!$a->submitted_at || $a->status === 'missed') {
             return null;
         }
 
